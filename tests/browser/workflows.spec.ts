@@ -241,6 +241,16 @@ test("amount input allows partial typing, flags invalid values, and keeps exact 
   await expect(page.getByText("Use a non-negative amount, up to two decimal places.")).toHaveCount(0);
   await expect(statement).toHaveAttribute("aria-invalid", "false");
 });
+test("new fictional matter dialog focuses the name field and supports Enter to create", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New fictional matter" }).click();
+  const name = page.getByLabel("Fictional matter name");
+  await expect(name).toBeFocused();
+  await name.fill("Keyboard practice matter");
+  await name.press("Enter");
+  await expect(page.getByRole("heading", { name: "Keyboard practice matter" })).toBeVisible();
+  await expect(page.getByText("New fictional matter created.")).toBeVisible();
+});
 test("portfolio and evidence dialog accessibility scan",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:"Practice overview"}).click();

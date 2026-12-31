@@ -107,6 +107,7 @@ function Field({
   type = "text",
   options,
   readOnly = false,
+  autoFocus = false,
 }: {
   label: string;
   value: string | number;
@@ -114,13 +115,14 @@ function Field({
   type?: string;
   options?: string[];
   readOnly?: boolean;
+  autoFocus?: boolean;
 }) {
   const limit = type === "textarea" ? 20000 : 600;
   return (
     <label className="field">
       <span>{label}</span>
       {options ? (
-        <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+        <select value={value} autoFocus={autoFocus} onChange={(e) => onChange?.(e.target.value)}>
           {options.map((o) => (
             <option key={o} value={o}>
               {o || "Not selected"}
@@ -132,6 +134,8 @@ function Field({
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           readOnly={readOnly}
+          autoFocus={autoFocus}
+          data-autofocus={autoFocus ? "" : undefined}
           rows={3}
           maxLength={limit}
         />
@@ -142,6 +146,8 @@ function Field({
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           readOnly={readOnly}
+          autoFocus={autoFocus}
+          data-autofocus={autoFocus ? "" : undefined}
           maxLength={type === "date" ? undefined : limit}
         />
       )}{" "}
@@ -1921,7 +1927,7 @@ function App() {
         </div>
       </div>
       {inspected && m.evidence.some(e=>e.id===inspected) && <EvidenceInspector evidence={m.evidence.find(e=>e.id===inspected)!} close={()=>setInspected("")} edit={()=>{const id=inspected;setInspected("");setActiveEvidence(id);setTab("Evidence");setShowSources(false);setTimeout(()=>document.getElementById("evidence-"+id)?.scrollIntoView({block:"center",behavior:"instant"}),80);}}/>}
-      {createOpen && <Modal title="New fictional matter" close={()=>setCreateOpen(false)}><p className="hint">Create a blank practice case. Never enter real names or identifying information.</p><div className="fields"><Field label="Fictional matter name" value={createTitle} onChange={setCreateTitle}/><label className="field"><span>Workflow template</span><select value={createType} onChange={e=>setCreateType(e.target.value)}>{fixtures.filter((x,i,a)=>a.findIndex(y=>y.module===x.module&&(x.module!=="LPA"||y.lpaType===x.lpaType))===i).map(x=><option key={x.id} value={x.id}>{labels[x.module]}{x.module==="LPA"?" · "+x.lpaType:""}</option>)}</select></label></div><div className="dialog-actions"><button className="btn" onClick={()=>setCreateOpen(false)}>Cancel</button><button className="btn primary" disabled={!createTitle.trim()} onClick={createMatter}>Create fictional matter</button></div></Modal>}
+      {createOpen && <Modal title="New fictional matter" close={()=>setCreateOpen(false)}><p className="hint">Create a blank practice case. Never enter real names or identifying information.</p><form onSubmit={e=>{e.preventDefault(); if(createTitle.trim()) createMatter();}}><div className="fields"><Field label="Fictional matter name" value={createTitle} onChange={setCreateTitle} autoFocus/><label className="field"><span>Workflow template</span><select value={createType} onChange={e=>setCreateType(e.target.value)}>{fixtures.filter((x,i,a)=>a.findIndex(y=>y.module===x.module&&(x.module!=="LPA"||y.lpaType===x.lpaType))===i).map(x=><option key={x.id} value={x.id}>{labels[x.module]}{x.module==="LPA"?" · "+x.lpaType:""}</option>)}</select></label></div><div className="dialog-actions"><button type="button" className="btn" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit" className="btn primary" disabled={!createTitle.trim()}>Create fictional matter</button></div></form></Modal>}
       {deleteOpen && <Modal title="Delete fictional matter?" close={()=>setDeleteOpen(false)}><p>Remove <strong>{m.title}</strong> ({m.id}) and its saved edits from this browser? This cannot be undone. Export a backup from Practice overview first if you need a copy.</p><div className="dialog-actions"><button className="btn" onClick={()=>setDeleteOpen(false)}>Cancel</button><button className="btn danger" onClick={deleteMatter}>Delete matter</button></div></Modal>}
       {resetOpen && <Modal title="Reset demonstration?" close={()=>setResetOpen(false)}><p>All current edits, new fictional matters and demo approvals will be discarded. Export any draft you want to keep first.</p><div className="dialog-actions"><button className="btn" onClick={()=>setResetOpen(false)}>Cancel</button><button className="btn danger" onClick={reset}>Reset all fictional data</button></div></Modal>}
     </div>
