@@ -41,6 +41,7 @@ import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
 import { exportReport } from "../lib/report";
 import { Documents, downloadFile as download } from "./documents";
+import { STORAGE_KEY, parseStoredWorkspace, serializeWorkspace } from "../lib/storage";
 import {
   type Matter,
   type Module,
@@ -274,12 +275,48 @@ function App() {
   const [createTitle, setCreateTitle] = useState("");
   const [createType, setCreateType] = useState("EP-001");
   const [resetOpen, setResetOpen] = useState(false);
-  const [undo, setUndo] = useState<Record<string, Matter>>({});
+  const [undo, setUndo] = useState<Record<string, Matter[]>>({});
   const [matterStatus, setMatterStatus] = useState("all");
   const [formEpoch, setFormEpoch] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
+  const [saveState, setSaveState] = useState<"pending" | "saved" | "error">("pending");
+  const [restoreNotice, setRestoreNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
+  /* eslint-disable react-hooks/set-state-in-effect -- Browser storage is read after mount so server and client markup match, and the save status reports the storage result. */
+  useEffect(() => {
+    // Load any fictional work saved in this browser. Damaged data is ignored.
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const stored = parseStoredWorkspace(raw);
+      if (stored) {
+        setMatters(stored.matters);
+        setSelected(stored.selected);
+        setRestoreNotice("Saved fictional work restored from this browser.");
+      } else if (raw) {
+        setRestoreNotice("Saved work could not be read. Sample matters restored.");
+      }
+    } catch {
+      setSaveState("error");
+    }
+    setHydrated(true);
+  }, []);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, serializeWorkspace(matters, selected));
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  }, [hydrated, matters, selected]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!restoreNotice) return;
+    const timer = window.setTimeout(() => setRestoreNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [restoreNotice]);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -310,7 +347,7 @@ function App() {
   const t = totals(m);
   const r = reconcile(m);
   const update = (patch: Partial<Matter>) => {
-    setUndo(old => ({...old, [m.id]: structuredClone(m)}));
+    setUndo(old => ({...old, [m.id]: [...(old[m.id] ?? []), structuredClone(m)].slice(-20)}));
     setMatters((old) => old.map((x) => (x.id === m.id ? revise(x, patch) : x)));
     setMessage("");
     setDraft("");
@@ -387,7 +424,9 @@ function App() {
     switchMatter("EP-003");
     setFilter("All");
     setQuery("");
+    setRestoreNotice("");
     setMessage("Fictional demo reset.");
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
   };
   function createMatter() {
     const template = fixtures.find(x => x.id === createType);
@@ -413,10 +452,11 @@ function App() {
     else scrollMain();
   }
   function restoreEdit() {
-    const previous = undo[m.id];
+    const stack = undo[m.id] ?? [];
+    const previous = stack[stack.length - 1];
     if (!previous) return;
     setMatters(old=>old.map(x=>x.id===m.id?undoMatter(x,previous):x));
-    setUndo(old=>{const next={...old}; delete next[m.id]; return next;});
+    setUndo(old=>{const remaining=(old[m.id] ?? []).slice(0,-1); const next={...old}; if(remaining.length) next[m.id]=remaining; else delete next[m.id]; return next;});
     setFormEpoch(v=>v+1);
     setDraft(""); setMessage("Previous edit restored. Review the new revision before approval.");
   }
@@ -1616,8 +1656,16 @@ function App() {
           <button className="nav" onClick={()=>setResetOpen(true)}>
             <RotateCcw size={18} /> Reset synthetic data
           </button>
-          <div className="demo-note">
-            <span className="dot" /> Demo workspace
+          <div className="demo-note" role="status">
+            <span className={"dot" + (saveState === "error" ? " warn" : "")} />{" "}
+            {saveState === "error"
+              ? "Not saved: browser storage unavailable"
+              : saveState === "saved"
+                ? "Saved in this browser"
+                : "Demo workspace"}
+            {saveState === "error" && (
+              <small>Export a backup before closing. Changes are temporary.</small>
+            )}
           </div>
         </div>
       </aside>
@@ -1731,15 +1779,15 @@ function App() {
                       : "Awaiting approval"}
                 </Status>
                 <div className="action-toolbar">
-                <button className="btn" disabled={!undo[m.id]} onClick={restoreEdit}><Undo2 size={16}/> Undo edit</button>
+                <button className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
                 <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
                 <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
                   <FileText size={16} /> Open documents
                 </Button></div>
               </div>
             </div>
-            <div role="status" className={message ? "notice" : "sr-only"}>
-              {message}
+            <div role="status" className={message || restoreNotice ? "notice" : "sr-only"}>
+              {message || restoreNotice}
             </div>
             {showSources ? (
               <Panel
@@ -1826,9 +1874,8 @@ function App() {
             )}
             </>}
             <footer>
-              EstatePilot · Demonstration only · Not a legally validated
-              production application. Session changes are temporary. No
-              submissions or live AI calls.
+              EstatePilot · Demonstration only · Fictional data only · Changes
+              stay in this browser. No submissions or live AI calls.
             </footer>
           </main>
         </div>
