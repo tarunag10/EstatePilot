@@ -173,6 +173,7 @@ test("undo and reset confirmation preserve clear control",async ({page})=>{
 test("fictional work persists in this browser, undo is multi-step, and reset clears storage", async ({page}) => {
   await page.goto("/");
   const notes = page.getByLabel("Matter notes (fictional only)");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
   await notes.fill("First synthetic note");
   await notes.fill("Second synthetic note");
   await expect(page.locator(".undo-count")).toHaveText("2");

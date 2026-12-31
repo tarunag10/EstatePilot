@@ -48,7 +48,7 @@ npm run test:browser
 # Optional browsers when installed: PLAYWRIGHT_PROJECTS=chromium,firefox,webkit npm run test:browser
 ```
 
-`npm run verify` runs lint, typecheck, unit tests and the static production build. `npm run test:coverage` runs the same Node tests with built-in coverage. The default browser project is Chromium; Firefox and WebKit projects are available through `PLAYWRIGHT_PROJECTS`.
+`npm run verify` runs lint, typecheck, unit tests and the static production build. `npm run test:coverage` runs the same Node tests with built-in coverage. The default browser project is Chromium; Firefox and WebKit projects are available through `PLAYWRIGHT_PROJECTS`. All three projects passed 32/32 locally on the v0.7.0 build; see [test results](docs/TEST-RESULTS.md) for the local environment workarounds.
 
 See [actual test results](docs/TEST-RESULTS.md). CI is configured to run these checks; configuration alone does not indicate a successful remote run.
 

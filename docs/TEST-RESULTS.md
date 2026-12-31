@@ -111,4 +111,24 @@ Local worktree on Linux, Node v24.24.0, npm 11.21.3, Next 16.5.3, version 0.7.0.
 | Visual QA | Screenshots inspected for desktop overview, inventory, workspace search dialog, documents and 390px mobile overview. Fixed a desktop heading squeeze by moving the action toolbar to its own row under the matter title; re-inspected the desktop overview. Not every new dialog or module panel was manually viewed |
 | Responsive and overflow checks | Existing 320, 390, 768, 1024 and 1440 CSS pixel overflow checks passed; all five module visualisations checked at compact and desktop widths |
 
-Release tooling added: a built-in coverage script, optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`, Dependabot for npm and GitHub Actions, and a CodeQL workflow for JavaScript/TypeScript. Firefox and WebKit were not executed in this environment because only an isolated Chromium binary is available. Dependabot, CodeQL and the remote GitHub Actions workflow were not executed here; configuration alone is not a claim that they ran successfully. No backend, authentication, server storage, OCR, live form submission or live model calls were added. Fictional data remains browser-local and device-specific, and approval remains a simulated control.
+Release tooling added: a built-in coverage script, optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`, Dependabot for npm and GitHub Actions, and a CodeQL workflow for JavaScript/TypeScript. At the v0.7 release check, Firefox and WebKit had not yet been executed because only an isolated Chromium binary was available; they were installed and executed in the follow-up run below. Dependabot, CodeQL and the remote GitHub Actions workflow were not executed here; configuration alone is not a claim that they ran successfully. No backend, authentication, server storage, OCR, live form submission or live model calls were added. Fictional data remains browser-local and device-specific, and approval remains a simulated control.
+
+## Optional Firefox and WebKit verification — 31 December 2026
+
+After the v0.7 release, the optional Playwright Firefox and WebKit projects were installed and executed in this environment. The local worktree stayed on Linux with Node v24.24.0, npm 11.21.3 and Next 16.5.3, version 0.7.0. No real client material, provider spend or live model calls.
+
+| Check | Observed local result |
+| --- | --- |
+| Playwright Chromium | 32/32 passed against the final static build (42.2 seconds) |
+| Playwright Firefox | 32/32 passed against the final static build (1.4 minutes) |
+| Playwright WebKit | 32/32 passed against the final static build (1.2 minutes) |
+| `npm run verify` | Passed: ESLint, TypeScript, 84/84 Node tests, Next.js static export |
+
+Installation and local environment: `npx playwright install firefox webkit` succeeded (Firefox 162.0.1 and WebKit 27.2 downloaded to the Playwright cache). This environment has no root access and lacks system browser libraries, so the local runs used extracted Ubuntu libraries under `/tmp/syslibs` via `LD_LIBRARY_PATH`, bundled Open Sans fonts via `FONTCONFIG_FILE`, and, for Firefox, a copy of those font files in its bundled `fonts` folder. WebKit also needed `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`, `LIBGL_ALWAYS_SOFTWARE=1`, `__EGL_VENDOR_LIBRARY_DIRS=/tmp/syslibs/usr/share/glvnd/egl_vendor.d`, and a local edit to the Playwright WebKit wrapper to append `LD_LIBRARY_PATH`. These are environment workarounds only and are not committed. Normal CI with installed browser dependencies does not rely on them.
+
+Browser-specific fixes:
+- **Firefox reload and undo:** Firefox restored the enabled state of the Undo button across reload, overriding the server-rendered `disabled` state while the undo stack was empty. Added `autocomplete="off"` to the Undo button. The undo-after-reload procedure now passes in Firefox, Chromium and WebKit.
+- **WebKit summary metric height:** WebKit painted the summary-strip values, but inline `<b>` elements reported zero height, so Playwright treated them as hidden. Changed `.summary-strip b` to `display:block`, matching the other metric grids. The ledger and amount tests now pass, and the CSS change passed in all three browsers.
+- **WebKit hydration timing:** WebKit occasionally reset the first notes edit when the browser test typed before React hydration finished. The browser test now waits for the "Saved in this browser" indicator before typing. Five repeated WebKit runs of that test passed 5/5.
+
+Firefox first rendered page text as placeholder boxes because its font lookup did not use the extracted fonts; copying Open Sans into its bundled font directory fixed the test environment. The initial Firefox overflow failures came from those wide placeholder boxes, not from page layout. The final browser screenshots were not manually reviewed again in this pass. These local results do not guarantee desktop Chrome, Firefox or Safari compatibility, full WCAG conformance, or practitioner validation.

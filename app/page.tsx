@@ -2201,7 +2201,8 @@ function App() {
                       : "Awaiting approval"}
                 </Status>
                 <div className="action-toolbar">
-                <button className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
+                {/* autoComplete stops Firefox from restoring an enabled state across reload and hiding the disabled state. */}
+                <button {...{ autoComplete: "off" }} className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
                 <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
                 <button className="btn" onClick={()=>{setCloneTitle(m.title + " (copy)");setCloneOpen(true);}}><Copy size={16}/> Duplicate matter</button>
                 <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>

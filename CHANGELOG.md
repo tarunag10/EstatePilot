@@ -44,7 +44,7 @@ All notable changes to the EstatePilot fictional prototype. No release is produc
 ### Release tooling and docs
 
 - `npm run test:coverage` using Node's built-in test coverage.
-- Optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`.
+- Optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`; both passed 32/32 locally on the v0.7.0 build alongside Chromium. Fixed Firefox reload restoring an enabled Undo button, WebKit inline summary metric height, and a WebKit hydration timing wait in the browser test.
 - Dependabot configuration for npm and GitHub Actions, and a CodeQL workflow for JavaScript/TypeScript.
 - Updated README, roadmap, architecture, verification results and this changelog.
 
