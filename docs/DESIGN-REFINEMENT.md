@@ -25,3 +25,14 @@ This is an original web interface, not a clone of macOS, a native application or
 ## Verification
 
 See [TEST-RESULTS.md](TEST-RESULTS.md) for the measured results. Screens inspected manually in Chromium: default probate overview, practice register, LPA overview and signing checks, evidence inspector and compact viewport. Browser automation covers selected axe checks, keyboard operations, and document overflow at 320, 390, 768, 1024 and 1440 CSS pixels. This does not constitute a formal accessibility audit, practitioner usability study or legal validation.
+
+## v0.7 additions — 31 December 2026
+
+No account-level design skill (including Apple design or UI/UX Pro Max skills) was installed or used. The existing restrained, document-first system was extended consistently:
+
+- One accent colour and neutral surfaces for new panels, inline sub-records and timeline rows.
+- New workspace tools (search, import, chaser letters, duplication) use the existing button hierarchy and touch sizes.
+- A visible search icon beside the matter-list create button makes global search discoverable without the keyboard shortcut.
+- Desktop matter headings now take a full row, with status and the action toolbar on a wrapped row below, so longer optional toolbars do not squeeze the title into narrow lines.
+- Mobile keeps the stacked heading actions, two 44px list-head icon buttons, wrapped tool rows and horizontal tabs.
+- Automated axe scans and overflow checks cover the new states; visual screenshot review covered the desktop overview, inventory, search dialog, documents and mobile overview, not every panel.

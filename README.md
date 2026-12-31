@@ -20,20 +20,21 @@ Open http://localhost:3000. The opening matter is an estate with a missing prope
 
 ## Interface design
 
-The v0.3 document-first workspace uses a neutral split-pane layout, semantic matter register, compact review summaries, and consistent native-feeling controls. See [design refinement](docs/DESIGN-REFINEMENT.md) for the Apple HIG-informed decisions, scope and verification.
+The document-first workspace uses a neutral split-pane layout, semantic matter register, compact review summaries, and consistent native-feeling controls. v0.7 extends the same restrained system with inline sub-records, timelines, a visible workspace-search trigger and wrapped toolbars. See [design refinement](docs/DESIGN-REFINEMENT.md) for the Apple HIG-informed decisions, scope and verification; no account-level design skill was installed or used.
 
-The Documents workspace previews and downloads the current matter’s reports as HTML. Wills also have an illustrative clause-based draft in HTML and editable Word (.docx). JSON data is separately labelled.
+The Documents workspace previews and downloads reports for every module as HTML and editable Word (.docx), plus a one-page cover sheet, a print / save-as-PDF action and CSV exports for assets, evidence, review history, activity and accounts ledger. Wills also have an illustrative clause-based draft in HTML and Word. JSON data is separately labelled.
 
 ## Demonstration scope
 
 | Workflow | Demonstrated |
 | --- | --- |
-| Probate readiness | Testate/intestate scenarios; people, death certificate/will register, editable asset and liability inventory, ownership and date/evidence flags, practitioner IHT route record, draft valuation letters, review gates and history |
-| LPA preflight | LP1F and LP1H; people and signers, date sequencing, same-day ambiguity, witness conflicts, manually confirmed section/page checklist, notification/registration tracking, human approval |
-| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; illustrative draft will in HTML and Word, separate instructions and review report; not a will for execution |
-| Estate accounts | Exact integer-pence ledger with cash reconciliation and CSV draft export |
-| Trusts | Basic people and asset register with dated evidence and administrative checkpoints |
-| Assistance | Offline exact-extract and proposed-action preview; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
+| Probate readiness | Testate/intestate scenarios; people, death certificate/will register, editable asset and liability inventory, ownership share, valuation history, grant route/date, practitioner IHT route record, distribution plan, intestacy prompts, draft valuation and chaser letters, CSV/JSON asset import, review gates and history |
+| LPA preflight | LP1F and LP1H; people and signers, multiple applicants, date sequencing, same-day ambiguity, witness conflicts and prompts, form version, appointment method, continuation sheets, appointment sheet summary, LP3 notification log, registration timeline, manually confirmed section/page checklist, human approval |
+| Wills | People and relationship view, appointments, specific, residue and trust gifts with conditions and substitutes, percentage consistency and review checkpoints, execution record, will search and capacity notes, source-linked illustrative clause library; illustrative draft will in HTML and Word, separate instructions and review report; not a will for execution |
+| Estate accounts | Exact integer-pence ledger with income/tax categories, reserves, account and beneficiary fields, balance history, cash reconciliation, beneficiary statements and CSV/JSON import |
+| Trusts | People and asset register, trust terms, beneficiary classes, TRS status/reference, review date, trustee events and administrative checkpoints |
+| Workspace tools | Activity log with field changes, key-date tracking, expected-evidence checklist, global search (Ctrl/Cmd+K), saved views, matter duplication, batch chasers, review lock and guarded reopen |
+| Assistance | Offline exact-extract, proposed-action preview, offline letter templates, draft review labels, evidence audit lines, save-to-notes with audit; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
 
 No live form submission, document OCR, client records, authentication, server-side storage, durable audit trail, tax calculation, determination of legal validity or capacity. The approval button records a **fictional** reviewer decision for the current revision only; it is not an identity check or an electronic signature. Browser storage is local to one device and is not encrypted or audit-grade.
 
@@ -41,11 +42,13 @@ No live form submission, document OCR, client records, authentication, server-si
 
 ```bash
 npm run verify
+npm run test:coverage
 npx playwright install chromium
 npm run test:browser
+# Optional browsers when installed: PLAYWRIGHT_PROJECTS=chromium,firefox,webkit npm run test:browser
 ```
 
-`npm run verify` runs lint, typecheck, unit tests and the static production build.
+`npm run verify` runs lint, typecheck, unit tests and the static production build. `npm run test:coverage` runs the same Node tests with built-in coverage. The default browser project is Chromium; Firefox and WebKit projects are available through `PLAYWRIGHT_PROJECTS`.
 
 See [actual test results](docs/TEST-RESULTS.md). CI is configured to run these checks; configuration alone does not indicate a successful remote run.
 
@@ -77,9 +80,20 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 
 ## v0.2 practice workspace
 
-[Open the fictional demonstration](https://estatepilot-app.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Ctrl/Cmd+K focuses matter search when the register is visible.
+[Open the fictional demonstration](https://estatepilot-app.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Duplicate matter creates a revision-0 copy without approvals. Ctrl/Cmd+K or the search button opens global workspace search across matters and records.
 
 Matter screens now provide prioritised clickable findings, a revision-aware readiness panel, exact-source evidence inspector, recorded financial / signing / residue / reconciliation summaries, text review briefs, per-matter undo and a confirmed reset. Evidence or financial record changes can reopen dependent review checkpoints. Undo creates a new revision and cannot restore approval. The public demo must contain fictional information only; no authentication, durable server storage, OCR, or external AI was added.
+
+## v0.7 workflow and reporting release
+
+- **Trustworthy revisions:** approved revisions lock edits until a practitioner reopens the matter with a reason; reopening and edits create new revisions and supersede earlier reviews. The Activity tab shows a before/after change view and exports CSV.
+- **Day-to-day tools:** key dates with overdue states, expected-evidence checklist, saved views (including overdue and missing evidence), global search with jump-to-record, matter duplication, batch chaser letters, and CSV/JSON import for assets and ledger entries with row-specific validation.
+- **Documents:** structured report builder for HTML and real Word output for every module, a single-page cover sheet, print / save-as-PDF, and additional CSV exports.
+- **Module depth:** probate grant route/date, ownership share, valuation history and distribution plan; LPA form version, appointment method, continuation sheets, multiple applicants, LP3 log, appointment sheet and registration timeline; will clause library, trust gifts, conditions, substitutes and execution record; accounts income/tax, reserves, accounts and beneficiaries, balance history and beneficiary statements; trusts terms, beneficiary classes, TRS fields, review date and trustee events.
+- **Assist:** offline letter templates, confirmed-extract versus draft labels, evidence audit lines, and save suggestion to notes with its audit line. Suggestions remain drafts for practitioner review.
+- **Release:** version 0.7.0, coverage script, optional Playwright Firefox/WebKit projects, Dependabot and CodeQL configuration. See [CHANGELOG](CHANGELOG.md) and [test results](docs/TEST-RESULTS.md).
+
+Still excluded: backend services, authentication, server storage, OCR, live form submission, tax/capacity/validity determinations and live AI calls in the web app.
 
 ## v0.6 workspace hardening
 

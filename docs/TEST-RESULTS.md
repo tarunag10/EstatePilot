@@ -94,3 +94,21 @@ Local clean worktree, Ubuntu 24.04, Node v24.22.1, npm 11.19.1, Next 16.5.3. No 
 | Build integrity | `package.json` uses ESM (`type: module`), version 0.6.0; `out/` includes custom not-found output, icon and error screens |
 
 The local browser run used Playwright 1.56 with an isolated npm-distributed Chromium 158 executable, extracted NSS libraries and bundled fonts via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, `LD_LIBRARY_PATH` and `FONTCONFIG_FILE`, because this environment lacks root access and system browser libraries. This is not a desktop Chrome, Firefox or Safari compatibility guarantee. Screenshots from the existing browser procedures were generated but not re-inspected visually in this pass; error and not-found screens were verified by build output, not by forced browser failure. No authentication, server-side storage, encryption, audit-grade history or live provider calls were added. Browser storage is fictional and device-local only.
+
+## v0.7 workflow and reporting release — 31 December 2026
+
+Local worktree on Linux, Node v24.24.0, npm 11.21.3, Next 16.5.3, version 0.7.0. No real client material, provider spend or live model calls.
+
+| Check | Observed local result |
+| --- | --- |
+| `npm run verify` | Passed: ESLint with no errors or warnings, TypeScript, 84/84 Node tests, Next.js static export |
+| `npm run test:coverage` | 84/84 passed; aggregate line 98.38%, branch 87.44%, functions 94.87% using Node's built-in coverage. This figure covers tested library modules, not UI components or browser scripts |
+| Playwright Chromium procedures | 32/32 passed against the final static build (43.0 seconds) using the isolated Chromium executable described in the v0.6 record |
+| Production dependency audit | `npm audit --omit=dev` reported 0 known vulnerabilities at the time of check (not a security guarantee) |
+| Word and cover sheet integrity | Unit tests unzip the generated report and cover sheet `.docx` packages and check document XML content for every module; wills keep their existing archive/content checks. Not opened in desktop Microsoft Word |
+| New browser coverage | Approval lock and guarded reopen, key dates with overdue state, saved views, expected-evidence checklist, global workspace search with jump-to-record, batch chaser letters, matter duplication, asset and ledger import, activity log changes, module editors across probate/LPA/wills/accounts/trusts, offline letter generation, review labels, evidence audit lines and save-to-notes, and cover sheet/Word downloads |
+| Accessibility checks | Selected axe WCAG 2 A/AA and 2.1 A/AA scans reported zero violations in scanned overview, module editors, assist, activity, search dialog, documents and existing workflow states |
+| Visual QA | Screenshots inspected for desktop overview, inventory, workspace search dialog, documents and 390px mobile overview. Fixed a desktop heading squeeze by moving the action toolbar to its own row under the matter title; re-inspected the desktop overview. Not every new dialog or module panel was manually viewed |
+| Responsive and overflow checks | Existing 320, 390, 768, 1024 and 1440 CSS pixel overflow checks passed; all five module visualisations checked at compact and desktop widths |
+
+Release tooling added: a built-in coverage script, optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`, Dependabot for npm and GitHub Actions, and a CodeQL workflow for JavaScript/TypeScript. Firefox and WebKit were not executed in this environment because only an isolated Chromium binary is available. Dependabot, CodeQL and the remote GitHub Actions workflow were not executed here; configuration alone is not a claim that they ran successfully. No backend, authentication, server storage, OCR, live form submission or live model calls were added. Fictional data remains browser-local and device-specific, and approval remains a simulated control.

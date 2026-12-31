@@ -2133,7 +2133,10 @@ function App() {
                 <h2>Matters</h2>
                 <p>{listed.length} matters</p>
               </div>
-              <button className="icon create-icon" aria-label="New fictional matter" onClick={()=>setCreateOpen(true)}><Plus size={21}/></button>
+              <div className="list-head-actions">
+                <button className="icon" aria-label="Search all matter records" title="Search all records (Ctrl/Cmd+K)" onClick={()=>{setGlobalQuery("");setSearchOpen(true);}}><Search size={19}/></button>
+                <button className="icon create-icon" aria-label="New fictional matter" onClick={()=>setCreateOpen(true)}><Plus size={21}/></button>
+              </div>
             </div>
             <label className="search">
               <Search size={17} />
