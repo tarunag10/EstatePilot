@@ -275,6 +275,7 @@ function App() {
   const [createTitle, setCreateTitle] = useState("");
   const [createType, setCreateType] = useState("EP-001");
   const [resetOpen, setResetOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [undo, setUndo] = useState<Record<string, Matter[]>>({});
   const [matterStatus, setMatterStatus] = useState("all");
   const [formEpoch, setFormEpoch] = useState(0);
@@ -428,6 +429,30 @@ function App() {
     setMessage("Fictional demo reset.");
     try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
   };
+  function downloadBackup() {
+    download("estatepilot-workspace-backup.json", serializeWorkspace(matters, selected), "application/json");
+  }
+  function importBackup(text: string): string {
+    const stored = parseStoredWorkspace(text);
+    if (!stored) throw new Error("Backup file is not a valid EstatePilot workspace.");
+    setFormEpoch(v=>v+1);
+    setMatters(stored.matters);
+    setSelected(stored.selected);
+    setUndo({});
+    setTab("Overview"); setFilter("All"); setMatterStatus("all"); setQuery("");
+    setReason(""); setMessage(""); setDraft(""); setInspected(""); setActiveEvidence("");
+    setReviewFilter("all"); setHighlighted(""); setRestoreNotice("");
+    return "Backup restored: " + stored.matters.length + " fictional matter" + (stored.matters.length === 1 ? "" : "s") + " loaded into this browser.";
+  }
+  function deleteMatter() {
+    if (matters.length <= 1) return;
+    const remaining = matters.filter(x => x.id !== m.id);
+    setDeleteOpen(false);
+    setUndo(old => { const next = {...old}; delete next[m.id]; return next; });
+    setMatters(remaining);
+    switchMatter(remaining[0].id);
+    setMessage("Fictional matter deleted. Reset synthetic data restores the sample matters.");
+  }
   function createMatter() {
     const template = fixtures.find(x => x.id === createType);
     if (!template || !createTitle.trim()) return;
@@ -1756,7 +1781,7 @@ function App() {
             </div>
           </section>}
           <main id="main" className={"main "+(showPortfolio?"portfolio-main":"")}>
-            {showPortfolio ? <Portfolio matters={matters} create={()=>setCreateOpen(true)} open={(id,review)=>{setFilter("All");setMatterStatus("all");setQuery("");switchMatter(id);if(review)setTab("Review & approval");}}/> : <>
+            {showPortfolio ? <Portfolio matters={matters} create={()=>setCreateOpen(true)} exportBackup={downloadBackup} importBackup={importBackup} open={(id,review)=>{setFilter("All");setMatterStatus("all");setQuery("");switchMatter(id);if(review)setTab("Review & approval");}}/> : <>
 
             <div className="heading">
               <div>
@@ -1781,6 +1806,7 @@ function App() {
                 <div className="action-toolbar">
                 <button className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
                 <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
+                <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
                 <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
                   <FileText size={16} /> Open documents
                 </Button></div>
@@ -1882,6 +1908,7 @@ function App() {
       </div>
       {inspected && m.evidence.some(e=>e.id===inspected) && <EvidenceInspector evidence={m.evidence.find(e=>e.id===inspected)!} close={()=>setInspected("")} edit={()=>{const id=inspected;setInspected("");setActiveEvidence(id);setTab("Evidence");setShowSources(false);setTimeout(()=>document.getElementById("evidence-"+id)?.scrollIntoView({block:"center",behavior:"instant"}),80);}}/>}
       {createOpen && <Modal title="New fictional matter" close={()=>setCreateOpen(false)}><p className="hint">Create a blank practice case. Never enter real names or identifying information.</p><div className="fields"><Field label="Fictional matter name" value={createTitle} onChange={setCreateTitle}/><label className="field"><span>Workflow template</span><select value={createType} onChange={e=>setCreateType(e.target.value)}>{fixtures.filter((x,i,a)=>a.findIndex(y=>y.module===x.module&&(x.module!=="LPA"||y.lpaType===x.lpaType))===i).map(x=><option key={x.id} value={x.id}>{labels[x.module]}{x.module==="LPA"?" · "+x.lpaType:""}</option>)}</select></label></div><div className="dialog-actions"><button className="btn" onClick={()=>setCreateOpen(false)}>Cancel</button><button className="btn primary" disabled={!createTitle.trim()} onClick={createMatter}>Create fictional matter</button></div></Modal>}
+      {deleteOpen && <Modal title="Delete fictional matter?" close={()=>setDeleteOpen(false)}><p>Remove <strong>{m.title}</strong> ({m.id}) and its saved edits from this browser? This cannot be undone. Export a backup from Practice overview first if you need a copy.</p><div className="dialog-actions"><button className="btn" onClick={()=>setDeleteOpen(false)}>Cancel</button><button className="btn danger" onClick={deleteMatter}>Delete matter</button></div></Modal>}
       {resetOpen && <Modal title="Reset demonstration?" close={()=>setResetOpen(false)}><p>All current edits, new fictional matters and demo approvals will be discarded. Export any draft you want to keep first.</p><div className="dialog-actions"><button className="btn" onClick={()=>setResetOpen(false)}>Cancel</button><button className="btn danger" onClick={reset}>Reset all fictional data</button></div></Modal>}
     </div>
   );

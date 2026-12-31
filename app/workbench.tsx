@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, AlertCircle, CheckCircle2, CircleDot, FileText, Plus, Search, X, Wallet, Landmark, ShieldCheck, FileSignature, Network, ChevronRight } from "lucide-react";
+import { ArrowRight, AlertCircle, CheckCircle2, CircleDot, FileText, Plus, Search, X, Wallet, Landmark, ShieldCheck, FileSignature, Network, ChevronRight, Download, Upload } from "lucide-react";
 import type { Matter, Module, Evidence } from "../lib/domain";
 import { money, totals, reconcile, validDate } from "../lib/domain";
 import { portfolio, sortedFindings } from "../lib/workspace";
@@ -26,14 +26,24 @@ export function EvidenceInspector({ evidence, close, edit }: { evidence: Evidenc
     <div className="dialog-actions"><button className="btn" onClick={close}>Close</button><button className="btn primary" onClick={edit}>Open evidence record <ArrowRight size={15}/></button></div>
   </Modal>;
 }
-export function Portfolio({ matters, open, create }: { matters:Matter[]; open:(id:string,review?:boolean)=>void; create:()=>void }) {
+export function Portfolio({ matters, open, create, exportBackup, importBackup }: { matters:Matter[]; open:(id:string,review?:boolean)=>void; create:()=>void; exportBackup:()=>void; importBackup:(text:string)=>string }) {
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("all");
+  const [backupMessage,setBackupMessage]=useState("");
+  const fileRef=useRef<HTMLInputElement>(null);
+  async function handleFile(file:File|undefined){
+    if(!file) return;
+    setBackupMessage("");
+    if(file.size>2_000_000){setBackupMessage("Backup file is too large. Use a JSON backup under 2 MB.");return;}
+    try{setBackupMessage(importBackup(await file.text()));}
+    catch(e){setBackupMessage(e instanceof Error?e.message:"The backup could not be imported.");}
+  }
   const rows=portfolio(matters);
   const counts={blocked: rows.filter(x=>x.blockers>0).length, ready:rows.filter(x=>!x.blockers&&!x.approved).length, approved:rows.filter(x=>x.approved).length};
   const shown=rows.filter(x=>(filter==="all"||(filter==="blocked"&&x.blockers>0)||(filter==="ready"&&!x.blockers&&!x.approved)||(filter==="approved"&&x.approved))&&[x.matter.title,x.matter.id,labels[x.matter.module]].join(" ").toLowerCase().includes(query.toLowerCase()));
   return <div className="portfolio">
-    <div className="portfolio-top"><div><h1>Practice overview</h1><p className="muted">Manage matters and outstanding work.</p></div><button className="btn primary" onClick={create}><Plus size={17}/> New fictional matter</button></div>
+    <div className="portfolio-top"><div><h1>Practice overview</h1><p className="muted">Manage matters and outstanding work.</p></div><div className="portfolio-actions"><button className="btn" onClick={exportBackup}><Download size={16}/> Export backup</button><button className="btn" onClick={()=>fileRef.current?.click()}><Upload size={16}/> Import backup</button><input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={e=>{const file=e.target.files?.[0];e.target.value="";handleFile(file);}}/><button className="btn primary" onClick={create}><Plus size={17}/> New fictional matter</button></div></div>
+    {backupMessage&&<p role="status" className="notice">{backupMessage}</p>}
     <div className="portfolio-stats" aria-label="Filter practice matters">{[["all","All matters",rows.length],["blocked","Action required",counts.blocked],["ready","Awaiting review",counts.ready],["approved","Demo approved",counts.approved]].map(([id,label,n])=><button key={id} className={"portfolio-stat "+(filter===id?"selected":"")} aria-pressed={filter===id} onClick={()=>setFilter(String(id))}><span>{label}</span><strong>{n}</strong></button>)}</div>
     <div className="portfolio-hero"><AlertCircle size={21}/><div><h2>{rows.reduce((n,x)=>n+x.blockers,0)} outstanding blockers</h2><p>Items awaiting review across all matters.</p></div><button className="btn secondary" onClick={()=>setFilter("blocked")}>View matters requiring action <ArrowRight size={16}/></button></div>
     <section className="panel register-panel"><div className="panel-head"><div><h2>Matter register</h2><p>{shown.length} of {rows.length} matters</p></div><label className="search portfolio-search"><Search size={17}/><input aria-label="Search portfolio" placeholder="Search portfolio" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
