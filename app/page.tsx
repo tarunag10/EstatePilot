@@ -43,6 +43,8 @@ import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBr
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
 import { importAssets, importLedger } from "../lib/import";
+import { LETTER_TEMPLATES, renderLetterTemplate } from "../lib/templates";
+import { WILL_CLAUSES, applyWillClause } from "../lib/clauses";
 import { exportReport } from "../lib/report";
 import { Documents, downloadFile as download } from "./documents";
 import { STORAGE_KEY, parseStoredWorkspace, serializeWorkspace } from "../lib/storage";
@@ -314,6 +316,9 @@ function App() {
   const [cloneTitle, setCloneTitle] = useState("");
   const [chaserOpen, setChaserOpen] = useState("");
   const [importState, setImportState] = useState<{ title: string; imported: number; errors: string[] } | null>(null);
+  const [letterTemplate, setLetterTemplate] = useState("valuation");
+  const [letterAsset, setLetterAsset] = useState("");
+  const [letterPreview, setLetterPreview] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const assetFileRef = useRef<HTMLInputElement>(null);
@@ -405,6 +410,7 @@ function App() {
     setActiveEvidence("");
     setReviewFilter("all");
     setHighlighted("");
+    setLetterTemplate("valuation"); setLetterAsset(""); setLetterPreview("");
     scrollMain();
   };
   const editRow = <T extends { id: string }>(
@@ -604,6 +610,7 @@ function App() {
   // inventory uses an explicit per-record handler to avoid stale or cross-record edits.
   function inventory() {
     return (
+      <>
       <Panel
         title={
           m.module === "Trusts"
@@ -705,6 +712,15 @@ function App() {
                     change({ ownership: v as Asset["ownership"] })
                   }
                 />
+                <Field
+                  label="Ownership share % (optional)"
+                  type="number"
+                  value={a.sharePct === null || !Number.isFinite(a.sharePct) ? "" : a.sharePct}
+                  onChange={(v) => {
+                    const parsed = v === "" ? null : Number(v);
+                    change({ sharePct: parsed !== null && Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : null });
+                  }}
+                />
                 <Amount
                   label="Value (GBP)"
                   pence={a.pence}
@@ -726,11 +742,83 @@ function App() {
                   Liability
                 </label>
               </div>
+              <div className="subrecords">
+                <div className="subrecord-head">
+                  <span className="micro-label">Valuation history</span>
+                  <button className="text-link" onClick={() => change({ history: [...a.history, { id: uid(), date: "", pence: null, note: "" }] })}><Plus size={14} /> Add valuation entry</button>
+                </div>
+                {a.history.length ? a.history.map(h => {
+                  const changeHistory = (patch: Partial<Asset["history"][number]>) => change({ history: editRow(a.history, h.id, patch) });
+                  return <div className="subrecord" key={h.id}>
+                    <div className="fields">
+                      <Field label="Valuation entry date" type="date" value={h.date} onChange={(v) => changeHistory({ date: v })} />
+                      <Amount label="Valuation entry amount (GBP)" pence={h.pence} onChange={(v) => changeHistory({ pence: v })} />
+                      <Field label="Valuation entry note" value={h.note} onChange={(v) => changeHistory({ note: v })} />
+                    </div>
+                    <button className="text-link" onClick={() => change({ history: remove(a.history, h.id) })}><Trash2 size={14} /> Remove valuation entry</button>
+                  </div>;
+                }) : <p className="hint">No updated or earlier valuations recorded.</p>}
+              </div>
             </article>
           );
         })}
         {draft && <Modal title="Correspondence draft" close={()=>setDraft("")}><div className="letter-preview"><pre>{draft}</pre></div><div className="dialog-actions"><Button onClick={()=>setDraft("")}>Close</Button><Button variant="primary" onClick={()=>download(m.id+"-valuation-request.txt",draft,"text/plain;charset=utf-8")}><Download size={16}/> Download letter (.txt)</Button></div></Modal>}
       </Panel>
+      {m.module === "Probate" && <Panel
+        title="Distribution plan"
+        description="Record proposed appropriations and payments for practitioner review. No entitlement is calculated."
+        action={<Button onClick={() => update({ distributions: [...m.distributions, { id: uid(), beneficiary: "", entitlement: "", status: "planned", note: "" }] })}><Plus size={16} /> Add distribution</Button>}
+      >
+        {m.distributions.length ? m.distributions.map(d => {
+          const change = (patch: Partial<Matter["distributions"][number]>) => update({ distributions: editRow(m.distributions, d.id, patch) });
+          return <article className="record" key={d.id}>
+            <div className="record-head">
+              <h3>{d.beneficiary || "New distribution entry"}</h3>
+              <Button variant="danger" onClick={() => update({ distributions: remove(m.distributions, d.id) })}><Trash2 size={15} /> Remove distribution</Button>
+            </div>
+            <div className="fields">
+              <Field label="Distribution beneficiary" value={d.beneficiary} onChange={v => change({ beneficiary: v })} />
+              <Field label="Entitlement or basis" value={d.entitlement} onChange={v => change({ entitlement: v })} />
+              <Field label="Distribution status" value={d.status} options={["planned", "paid", "held"]} onChange={v => change({ status: v as Matter["distributions"][number]["status"] })} />
+              <Field label="Distribution note" value={d.note} onChange={v => change({ note: v })} />
+            </div>
+          </article>;
+        }) : <Empty text="No distribution plan entries recorded." />}
+        {m.probateRoute === "intestate" && <p className="hint">Intestacy prompt: confirm statutory beneficiaries and shares under s46 separately. This plan is a draft note only.</p>}
+      </Panel>}
+      {m.module === "Trusts" && <>
+        <Panel title="Trust terms and beneficiaries" description="Record the class of beneficiaries and the administrative terms for review.">
+          <div className="fields">
+            <Field label="Trust terms (recorded)" type="textarea" value={m.trustTerms} onChange={v => update({ trustTerms: v })} />
+            <Field label="Beneficiary classes (recorded)" type="textarea" value={m.beneficiaryClasses} onChange={v => update({ beneficiaryClasses: v })} />
+          </div>
+        </Panel>
+        <Panel title="Trust registration (TRS)" description="Manual tracking only. No registration is submitted or validated.">
+          <div className="fields">
+            <Field label="TRS status (recorded)" value={m.trsStatus} options={["unreviewed", "not registerable (reviewed)", "registered", "update required"]} onChange={v => update({ trsStatus: v as Matter["trsStatus"] })} />
+            <Field label="TRS reference" value={m.trsRef} onChange={v => update({ trsRef: v })} />
+            <Field label="Next trust review date" type="date" value={m.reviewDate} onChange={v => update({ reviewDate: v })} />
+          </div>
+        </Panel>
+        <Panel title="Trustee events" description="Record appointments and retirements. This is not a live trustee register." action={<Button onClick={() => update({ trusteeEvents: [...m.trusteeEvents, { id: uid(), name: "", event: "appointed", date: "", note: "" }] })}><Plus size={16} /> Add trustee event</Button>}>
+          {m.trusteeEvents.length ? m.trusteeEvents.map(e => {
+            const change = (patch: Partial<Matter["trusteeEvents"][number]>) => update({ trusteeEvents: editRow(m.trusteeEvents, e.id, patch) });
+            return <article className="record" key={e.id}>
+              <div className="record-head">
+                <h3>{e.name || "New trustee event"}</h3>
+                <Button variant="danger" onClick={() => update({ trusteeEvents: remove(m.trusteeEvents, e.id) })}><Trash2 size={15} /> Remove trustee event</Button>
+              </div>
+              <div className="fields">
+                <Field label="Trustee name" value={e.name} onChange={v => change({ name: v })} />
+                <Field label="Trustee event" value={e.event} options={["appointed", "retired"]} onChange={v => change({ event: v as Matter["trusteeEvents"][number]["event"] })} />
+                <Field label="Trustee event date" type="date" value={e.date} onChange={v => change({ date: v })} />
+                <Field label="Trustee event note" value={e.note} onChange={v => change({ note: v })} />
+              </div>
+            </article>;
+          }) : <Empty text="No trustee events recorded." />}
+        </Panel>
+      </>}
+      </>
     );
   }
   function overview() {
@@ -848,6 +936,18 @@ function App() {
                     }
                   />
                   <Field
+                    label="Grant route (recorded)"
+                    value={m.grantRoute}
+                    options={["not confirmed", "probate of will", "letters of administration", "letters of administration with will annexed", "renunciation or other (review)"]}
+                    onChange={(v) => update({ grantRoute: v as Matter["grantRoute"] })}
+                  />
+                  {m.grantRoute !== "not confirmed" && (
+                    <Field label="Grant date (recorded)" type="date" value={m.grantDate} onChange={(v) => update({ grantDate: v })} />
+                  )}
+                  {m.probateRoute === "intestate" && (
+                    <p className="hint">Intestacy prompt: statutory shares under s46 are not calculated here. Record the distribution plan and review the rules with a practitioner.</p>
+                  )}
+                  <Field
                     label="Administration stage (manual tracking)"
                     value={m.administrationStage}
                     options={[
@@ -896,6 +996,9 @@ function App() {
                       update({ lpaType: v as Matter["lpaType"] })
                     }
                   />
+                  <Field label="Form version" value={m.formVersion} onChange={(v) => update({ formVersion: v })} />
+                  <Field label="Attorney appointment method" value={m.appointmentMethod} options={["not recorded", "jointly", "jointly and severally"]} onChange={(v) => update({ appointmentMethod: v as Matter["appointmentMethod"] })} />
+                  <Field label="Continuation sheets" type="number" value={m.continuationSheets} onChange={(v) => { const n = v === "" ? 0 : Number(v); if (Number.isInteger(n) && n >= 0 && n <= 50) update({ continuationSheets: n }); }} />
                   <Field
                     label="Notification status"
                     value={m.notification}
@@ -1233,26 +1336,10 @@ function App() {
           title="Signing sequence"
           description="Check signing dates against the OPG sequence. If signatures share a date, confirm their order."
           action={
-            <Button
-              onClick={() =>
-                update({
-                  signers: [
-                    ...m.signers,
-                    {
-                      id: uid(),
-                      name: "",
-                      role: "attorney",
-                      date: "",
-                      witness: "",
-                      witnessAddress: "",
-                      evidence: "",
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={16} /> Add signature
-            </Button>
+            <div className="actions">
+              <Button onClick={() => update({ signers: [...m.signers, { id: uid(), name: "", role: "attorney", date: "", witness: "", witnessAddress: "", evidence: "" }] })}><Plus size={16} /> Add signature</Button>
+              <Button onClick={() => update({ signers: [...m.signers, { id: uid(), name: "", role: "applicant", date: "", witness: "", witnessAddress: "", evidence: "" }] })}><Plus size={16} /> Add applicant</Button>
+            </div>
           }
         >
           <div className="sequence">
@@ -1332,9 +1419,40 @@ function App() {
                   />
                   {evidenceField(s.evidence, (v) => change({ evidence: v }))}
                 </div>
+                {["donor", "attorney", "replacement attorney"].includes(s.role) && (!s.witness.trim() || !s.witnessAddress.trim()) && <p className="hint">Witness prompt: record the independent witness name and address for this signatory.</p>}
               </article>
             );
           })}
+        </Panel>
+        <Panel title="Appointment sheet" description="Summary of recorded attorneys and how they are appointed. Check it against the form.">
+          <div className="fields">
+            <Field label="Appointment method" value={m.appointmentMethod} options={["not recorded", "jointly", "jointly and severally"]} onChange={v => update({ appointmentMethod: v as Matter["appointmentMethod"] })} />
+          </div>
+          {m.people.filter(p => p.role === "Attorney" || p.role === "Replacement attorney").length ? m.people.filter(p => p.role === "Attorney" || p.role === "Replacement attorney").map(p => <div className="source-row" key={p.id}><Users size={17} /><div><strong>{p.name || "Unnamed attorney"}</strong><p className="muted">{p.role} · Appointed {m.appointmentMethod === "not recorded" ? "method not recorded" : m.appointmentMethod}</p></div></div>) : <Empty text="No attorneys recorded in People." />}
+          <p className="hint">Appointment sheet prompt: confirm each attorney is named as in the signed form and that the method matches the appointment sheet.</p>
+        </Panel>
+        <Panel title="LP3 notification log" description="Track fictional notification steps. No notices are sent from this app." action={<Button onClick={() => update({ lp3Log: [...m.lp3Log, { id: uid(), recipient: "", date: "", method: "", note: "" }] })}><Plus size={16} /> Add LP3 entry</Button>}>
+          {m.lp3Log.length ? m.lp3Log.map(entry => {
+            const change = (patch: Partial<Matter["lp3Log"][number]>) => update({ lp3Log: editRow(m.lp3Log, entry.id, patch) });
+            return <article className="record" key={entry.id}>
+              <div className="record-head"><h3>{entry.recipient || "New LP3 entry"}</h3><Button variant="danger" onClick={() => update({ lp3Log: remove(m.lp3Log, entry.id) })}><Trash2 size={15} /> Remove LP3 entry</Button></div>
+              <div className="fields">
+                <Field label="LP3 recipient" value={entry.recipient} onChange={v => change({ recipient: v })} />
+                <Field label="LP3 date" type="date" value={entry.date} onChange={v => change({ date: v })} />
+                <Field label="LP3 method" value={entry.method} onChange={v => change({ method: v })} />
+                <Field label="LP3 note" value={entry.note} onChange={v => change({ note: v })} />
+              </div>
+            </article>;
+          }) : <Empty text="No LP3 notification entries recorded." />}
+        </Panel>
+        <Panel title="Registration timeline" description="Manual tracking from signature to registration outcome.">
+          <div className="timeline">
+            {[
+              ["Signing recorded", (() => { const dates = m.signers.map(s => s.date).filter(validDate).sort(); return dates.length ? "Latest recorded signature " + dates[dates.length - 1] : "No valid signature date recorded"; })()],
+              ["LP3 notification", m.notification === "notified" ? (m.notificationDate || "Date not recorded") : m.notification === "not required" ? "Recorded as not required" : "Unreviewed"],
+              ["Registration submission", m.registration === "not submitted" ? "Not recorded as submitted" : (m.registration === "registered" ? "Outcome recorded as registered" : "Submitted") + (m.registrationRef ? " · Reference " + m.registrationRef : "")],
+            ].map(([label, value], i) => <div className="timeline-row" key={String(label)}><span className="micro-label"><CircleDot size={13} /> Step {i + 1} · {label}</span><Status type={/not recorded|No valid|Unreviewed/i.test(String(value)) ? "pending" : "ready"}>{value}</Status></div>)}
+          </div>
         </Panel>
         <Panel
           title="Page and mandatory-field review"
@@ -1354,8 +1472,10 @@ function App() {
           <Field label="Substitute beneficiaries / failed gifts" type="textarea" value={m.willInstructions.fallback} onChange={v=>update({willInstructions:{...m.willInstructions,fallback:v}})}/>
           <Field label="Guardianship instructions" type="textarea" value={m.willInstructions.guardian} onChange={v=>update({willInstructions:{...m.willInstructions,guardian:v}})}/>
           <Field label="Other drafting instructions" type="textarea" value={m.willInstructions.additional} onChange={v=>update({willInstructions:{...m.willInstructions,additional:v}})}/>
+          <Field label="Will search and earlier wills" type="textarea" value={m.willInstructions.willSearch} onChange={v=>update({willInstructions:{...m.willInstructions,willSearch:v}})}/>
+          <Field label="Capacity and knowledge notes" type="textarea" value={m.willInstructions.capacityNotes} onChange={v=>update({willInstructions:{...m.willInstructions,capacityNotes:v}})}/>
         </div>
-        <p className="hint">Record executors, trustees, guardians and beneficiaries in People.</p>
+        <p className="hint">Record executors, trustees, guardians and beneficiaries in People. Capacity notes are prompts for the practitioner, not a capacity determination.</p>
       </Panel>
       <Panel
         title="Gifts"
@@ -1403,7 +1523,7 @@ function App() {
             <article id={"record-"+g.id} className={"record "+(highlighted===g.id?"highlight-record":"")} key={g.id}>
               <div className="record-head">
                 <h3>
-                  {g.kind === "residue" ? "Residuary gift" : "Specific gift"}
+                  {g.kind === "residue" ? "Residuary gift" : g.kind === "trust" ? "Trust gift" : "Specific gift"}
                 </h3>
                 <Button
                   variant="danger"
@@ -1432,7 +1552,7 @@ function App() {
                 <Field
                   label="Gift type"
                   value={g.kind}
-                  options={["specific", "residue"]}
+                  options={["specific", "residue", "trust"]}
                   onChange={(v) => change({ kind: v as Gift["kind"] })}
                 />
                 <Field
@@ -1451,15 +1571,55 @@ function App() {
                     }}
                   />
                 )}
+                <Field label="Condition or trust wording" type="textarea" value={g.condition} onChange={(v) => change({ condition: v })} />
+                <Field label="Substitute beneficiary" value={g.substitute} onChange={(v) => change({ substitute: v })} />
               </div>
             </article>
           );
         })}
       </Panel>
+      <Panel title="Clause library" description="Illustrative drafting prompts with a source reference. Add a clause to the instructions, then edit it as needed.">
+        {WILL_CLAUSES.map(clause => <article className="record" key={clause.id}>
+          <div className="record-head">
+            <h3>{clause.title}</h3>
+            <Button onClick={() => update({ willInstructions: applyWillClause(m.willInstructions, clause) })}><Plus size={15} /> Add clause to instructions</Button>
+          </div>
+          <p className="hint">{clause.summary}</p>
+          <p className="clause-wording">{clause.wording}</p>
+          {sources[clause.source]?.url ? <a className="source-link" href={sources[clause.source].url} target="_blank" rel="noreferrer">{sources[clause.source].name} <ArrowUpRight size={13} /></a> : <span className="micro-label">Source: {sources[clause.source]?.name || clause.source}</span>}
+        </article>)}
+      </Panel>
+      <Panel title="Execution record" description="Record signing details after execution for review. This does not establish validity or capacity.">
+        <div className="fields">
+          <Field label="Execution date (recorded)" type="date" value={m.willInstructions.executionDate} onChange={v => update({ willInstructions: { ...m.willInstructions, executionDate: v } })} />
+          <Field label="Witness 1 name" value={m.willInstructions.witness1} onChange={v => update({ willInstructions: { ...m.willInstructions, witness1: v } })} />
+          <Field label="Witness 2 name" value={m.willInstructions.witness2} onChange={v => update({ willInstructions: { ...m.willInstructions, witness2: v } })} />
+        </div>
+        <p className="hint">Witness prompt: both witnesses should be present together and should not be beneficiaries or their spouses. Confirm the signed original and any codicils separately.</p>
+      </Panel>
       </>
     );
   }
   function ledger() {
+    const distributionEntries = m.ledger.filter(l => l.kind === "distribution");
+    const distributionGroups = new Map<string, Ledger[]>();
+    for (const entry of distributionEntries) {
+      const key = entry.beneficiary.trim() || "Unallocated distribution";
+      distributionGroups.set(key, [...(distributionGroups.get(key) ?? []), entry]);
+    }
+    const accounts = [...new Set(m.ledger.map(l => l.account.trim()).filter(Boolean))];
+    const statementText = (name: string, entries: Ledger[]) => [
+      "DRAFT | FICTIONAL MATTER — BENEFICIARY STATEMENT",
+      "Matter: " + m.title + " (" + m.id + ") · Revision " + m.revision,
+      "Beneficiary (as recorded): " + name,
+      "",
+      ...entries.map(e => "- " + (e.date || "Date not recorded") + " | " + (e.description || "No description") + " | " + money(e.pence) + (e.account ? " | " + e.account : "") + " | Evidence: " + (e.evidence || "None")),
+      "",
+      "Total recorded: " + money(sumPence(...entries.map(e => e.pence))),
+      "Draft summary of recorded entries only. Not confirmation of entitlement, tax treatment or payment.",
+    ].join("\n");
+    return (
+      <>
     return (
       <Panel
         title="Estate accounts ledger"
@@ -1494,12 +1654,12 @@ function App() {
         </div>
         <div className="summary-strip">
           <div>
-            <span>Realisation & receipts</span>
-            <b>{money(sumPence(r.realisations, r.receipts))}</b>
+            <span>Realisations, receipts & income</span>
+            <b>{money(sumPence(r.realisations, r.receipts, r.income))}</b>
           </div>
           <div>
-            <span>Expenses & distributions</span>
-            <b>{money(sumPence(r.expenses, r.distributions))}</b>
+            <span>Expenses, tax & distributions</span>
+            <b>{money(sumPence(r.expenses, r.tax, r.distributions))}</b>
           </div>
           <div>
             <span>Book balance</span>
@@ -1522,7 +1682,13 @@ function App() {
             pence={m.statementPence}
             onChange={(v) => update({ statementPence: v })}
           />
+          <Amount
+            label="Reserve held (GBP)"
+            pence={m.reservePence}
+            onChange={(v) => update({ reservePence: v })}
+          />
         </div>
+        {m.reservePence !== null && r.balance !== null && <p className="hint">Computed cash above recorded reserve: {money(r.balance - m.reservePence)}. Reserve policy needs practitioner review.</p>}
         {m.ledger.map((l) => {
           const change = (patch: Partial<Ledger>) =>
             update({ ledger: editRow(m.ledger, l.id, patch) });
@@ -1549,7 +1715,9 @@ function App() {
                   options={[
                     "realisation",
                     "receipt",
+                    "income",
                     "expense",
+                    "tax",
                     "distribution",
                   ]}
                   onChange={(v) => change({ kind: v as Ledger["kind"] })}
@@ -1566,6 +1734,8 @@ function App() {
                   onChange={(v) => change({ date: v })}
                 />
                 {evidenceField(l.evidence, (v) => change({ evidence: v }))}
+                <Field label="Account (optional)" value={l.account} onChange={(v) => change({ account: v })} />
+                <Field label="Beneficiary (optional)" value={l.beneficiary} onChange={(v) => change({ beneficiary: v })} />
               </div>
             </article>
           );
@@ -1578,39 +1748,92 @@ function App() {
           <Download size={16} /> Download ledger (.csv)
         </Button>
       </Panel>
+      <Panel title="Balance history" description="Record statement balances at key dates for comparison. Balances are not used to calculate tax." action={<Button onClick={() => update({ balanceHistory: [...m.balanceHistory, { id: uid(), date: "", balancePence: null, note: "" }] })}><Plus size={16} /> Add balance entry</Button>}>
+        {m.balanceHistory.length ? m.balanceHistory.map(b => {
+          const change = (patch: Partial<Matter["balanceHistory"][number]>) => update({ balanceHistory: editRow(m.balanceHistory, b.id, patch) });
+          return <article className="record" key={b.id}>
+            <div className="record-head"><h3>{b.date || "New balance entry"}</h3><Button variant="danger" onClick={() => update({ balanceHistory: remove(m.balanceHistory, b.id) })}><Trash2 size={15} /> Remove balance entry</Button></div>
+            <div className="fields">
+              <Field label="Balance entry date" type="date" value={b.date} onChange={v => change({ date: v })} />
+              <Amount label="Balance entry amount (GBP)" pence={b.balancePence} onChange={v => change({ balancePence: v })} />
+              <Field label="Balance entry note" value={b.note} onChange={v => change({ note: v })} />
+            </div>
+          </article>;
+        }) : <Empty text="No balance history recorded." />}
+      </Panel>
+      <Panel title="Beneficiary statements" description="Grouped from distribution entries by recorded beneficiary. Draft summaries only.">
+        {accounts.length > 0 && <p className="hint">Accounts recorded on ledger entries: {accounts.join(", ")}.</p>}
+        {distributionGroups.size ? [...distributionGroups.entries()].map(([name, entries], index) => <article className="record" key={name + index}>
+          <div className="record-head">
+            <h3>{name}</h3>
+            <Button onClick={() => download(m.id + "-beneficiary-" + (index + 1) + "-statement.txt", statementText(name, entries), "text/plain;charset=utf-8")}><Download size={15} /> Download statement (.txt)</Button>
+          </div>
+          <p className="muted">{entries.length} distribution {entries.length === 1 ? "entry" : "entries"} · Total recorded {money(sumPence(...entries.map(e => e.pence)))}</p>
+        </article>) : <Empty text="No distribution entries recorded. Beneficiary statements appear here once distribution entries are recorded." />}
+      </Panel>
+      </>
     );
   }
   function assist() {
     const suggestions = offlineAssist(m);
+    const chosenAsset = m.assets.find(a => a.id === letterAsset);
+    const kindLabels = { extraction: "Evidence extract", summary: "Summary", next_action: "Next step", correspondence: "Draft letter" } as const;
+    const auditFor = (citations: { id: string; quote: string }[]) => citations.length
+      ? "Evidence audit: " + citations.map(c => { const e = m.evidence.find(x => x.id === c.id); return c.id + " · " + (e?.title || "Unknown record") + " · " + (e && confirmedEvidence(e) ? "confirmed extract" : "unconfirmed record") + " · \"" + c.quote + "\""; }).join("; ")
+      : "Evidence audit: no linked evidence record.";
+    function saveSuggestion(s: (typeof suggestions)[number]) {
+      if (approved(m)) { setMessage("This revision is approved and locked. Reopen the matter in Review & approval before saving to notes."); return; }
+      const block = "\n\n[Saved suggestion · " + kindLabels[s.kind] + " · Draft for practitioner review]\n" + s.text + "\n" + auditFor(s.citations);
+      update({ notes: ((m.notes || "") + block).slice(0, 20000).trimStart() });
+      setMessage("Suggestion and evidence audit line saved to matter notes.");
+    }
     return (
-      <Panel
-        title="Evidence-linked assistance"
-        description="Suggested next steps based on the records you have confirmed."
-      >
-        {suggestions.map((s, i) => (
-          <article key={i} className="record">
-            <div className="record-head">
-              <h3>{({extraction:"Evidence extract",summary:"Summary",next_action:"Next step",correspondence:"Draft letter"})[s.kind]}</h3>
-              <Status type="pending">Draft</Status>
-            </div>
-            <p className="whitespace-pre-wrap">{s.text}</p>
-            {s.citations.map((c, j) => (
-              <button
-                key={j}
-                title={c.quote}
-                className="evidence-link"
-                onClick={() => openEvidence(c.id)}
-              >
-                <Files size={14} />
-                {m.evidence.find((e) => e.id === c.id)?.title}
-              </button>
-            ))}
-          </article>
-        ))}
-        {!suggestions.length && (
-          <Empty text="Confirm an evidence record to see suggestions." />
-        )}
-      </Panel>
+      <>
+        <Panel title="Offline letter templates" description="Deterministic letters and file notes built from this fictional matter. No model calls.">
+          <div className="fields">
+            <label className="field">
+              <span>Letter template</span>
+              <select value={letterTemplate} onChange={e => { setLetterTemplate(e.target.value); setLetterPreview(""); }}>
+                {LETTER_TEMPLATES.map(tpl => <option key={tpl.id} value={tpl.id}>{tpl.title}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Asset for valuation letters (optional)</span>
+              <select value={letterAsset} onChange={e => { setLetterAsset(e.target.value); setLetterPreview(""); }}>
+                <option value="">First recorded asset, if any</option>
+                {m.assets.map(a => <option key={a.id} value={a.id}>{a.label || "Untitled asset"} · {a.holder || "No holder"}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="hint">{LETTER_TEMPLATES.find(tpl => tpl.id === letterTemplate)?.description}</p>
+          <div className="panel-tools">
+            <Button onClick={() => setLetterPreview(renderLetterTemplate(m, letterTemplate, chosenAsset))}><FileText size={16} /> Generate letter</Button>
+            {letterPreview && <Button variant="primary" onClick={() => download(m.id + "-" + letterTemplate + "-letter.txt", letterPreview, "text/plain;charset=utf-8")}><Download size={16} /> Download letter (.txt)</Button>}
+          </div>
+          {letterPreview && <div className="letter-preview"><pre>{letterPreview}</pre></div>}
+        </Panel>
+        <Panel title="Evidence-linked assistance" description="Suggested next steps based on the records you have confirmed. Every suggestion stays a draft for practitioner review.">
+          {suggestions.map((s, i) => (
+            <article key={i} className="record">
+              <div className="record-head">
+                <h3>{kindLabels[s.kind]}</h3>
+                <div className="assist-meta">
+                  <Status type={s.kind === "extraction" ? "ready" : "pending"}>{s.kind === "extraction" ? "Confirmed source extract" : "Draft · needs review"}</Status>
+                </div>
+              </div>
+              <p className="whitespace-pre-wrap">{s.text}</p>
+              <p className="audit-line">{auditFor(s.citations)}</p>
+              <div className="actions">
+                {s.citations.map((c, j) => (
+                  <button key={j} title={c.quote} className="evidence-link" onClick={() => openEvidence(c.id)}><Files size={14} />{m.evidence.find((e) => e.id === c.id)?.title}</button>
+                ))}
+                <button className="btn" onClick={() => saveSuggestion(s)}><FileText size={15} /> Save to notes</button>
+              </div>
+            </article>
+          ))}
+          {!suggestions.length && <Empty text="Confirm an evidence record to see suggestions." />}
+        </Panel>
+      </>
     );
   }
   function activity() {
