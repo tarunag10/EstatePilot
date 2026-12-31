@@ -90,6 +90,34 @@ test("duplicate record and matter ids are made unique; invalid overrides are dro
   assert.equal(new Set(ids).size, ids.length);
 });
 
+test("older saved matters gain safe defaults for newer fields", () => {
+  const legacy = structuredClone(fixtures[0]) as unknown as Record<string, unknown>;
+  for (const key of ["history", "deadlines", "distributions", "grantRoute", "grantDate", "formVersion", "appointmentMethod", "continuationSheets", "lp3Log", "reservePence", "balanceHistory", "trusteeEvents", "trustTerms", "beneficiaryClasses", "trsStatus", "trsRef", "reviewDate"])
+    delete legacy[key];
+  const stored = parseStoredWorkspace(JSON.stringify({ version: STORAGE_VERSION, selected: "EP-001", matters: [legacy] }));
+  assert.ok(stored);
+  const m = stored.matters[0];
+  assert.equal(m.grantRoute, "not confirmed");
+  assert.deepEqual(m.history, []);
+  assert.deepEqual(m.deadlines, []);
+  assert.equal(m.trsStatus, "unreviewed");
+  assert.equal(m.assets[0].sharePct, null);
+  assert.deepEqual(m.assets[0].history, []);
+});
+test("stored history, distribution and trust records are validated", () => {
+  const source = structuredClone(fixtures.find((m) => m.id === "EP-008")!);
+  source.history.push({ id: "h1", revision: 2, at: "2026-12-31T10:00:00Z", kind: "edit", summary: "Edited", changes: [{ field: "Notes", before: "a", after: "b" }] });
+  source.deadlines.push({ id: "d1", title: "Chase", dueDate: "2026-13-40", done: "yes" as unknown as boolean, note: "" });
+  source.trusteeEvents.push({ id: "te1", name: "Trustee", event: "unknown" as unknown as "appointed", date: "2026-11-01", note: "" });
+  const stored = parseStoredWorkspace(JSON.stringify({ version: STORAGE_VERSION, selected: "EP-008", matters: [source] }));
+  assert.ok(stored);
+  const m = stored.matters[0];
+  assert.equal(m.history[0].kind, "edit");
+  assert.equal(m.history[0].changes[0].after, "b");
+  assert.equal(m.deadlines[0].dueDate, "");
+  assert.equal(m.deadlines[0].done, false);
+  assert.equal(m.trusteeEvents[1].event, "appointed");
+});
 test("sanitizeMatter rejects non-objects and keeps valid nested types", () => {
   assert.equal(sanitizeMatter(null), null);
   assert.equal(sanitizeMatter("text"), null);

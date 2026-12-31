@@ -52,10 +52,16 @@ function base(
     deathDate: "",
     administrationStage: "Intake",
     probateRoute: "unknown",
+    grantRoute: "not confirmed",
+    grantDate: "",
     taxRoute: "unreviewed",
     hmrcCode: "",
     assets: [],
+    distributions: [],
     lpaType: "LP1F",
+    formVersion: "",
+    appointmentMethod: "not recorded",
+    continuationSheets: 0,
     signers: [],
     pages: [],
     sameDayConfirmed: false,
@@ -63,6 +69,7 @@ function base(
     notificationDate: "",
     notificationEvidence: "",
     notificationOrderConfirmed: false,
+    lp3Log: [],
     registration: "not submitted",
     registrationRef: "",
     checks: [],
@@ -71,6 +78,16 @@ function base(
     ledger: [],
     openingPence: 0,
     statementPence: 0,
+    reservePence: null,
+    balanceHistory: [],
+    trusteeEvents: [],
+    trustTerms: "",
+    beneficiaryClasses: "",
+    trsStatus: "unreviewed",
+    trsRef: "",
+    reviewDate: "",
+    deadlines: [],
+    history: [],
     notes: "",
     revision: 0,
     reviews: [],
@@ -137,20 +154,24 @@ const probate = (
       label: "Savings account",
       holder: "Northbridge Bank (fictional)",
       ownership: "sole",
+      sharePct: null,
       pence: 8425000,
       date,
       evidence: "bank",
       liability: false,
+      history: [],
     },
     {
       id: "debt-a",
       label: "Utility liability",
       holder: "Example Utilities (fictional)",
       ownership: "sole",
+      sharePct: null,
       pence: 128000,
       date,
       evidence: "debt",
       liability: true,
+      history: [],
     },
   ];
   if (complex)
@@ -159,10 +180,12 @@ const probate = (
       label: "Family property",
       holder: "Example surveyor",
       ownership: "unknown",
+      sharePct: null,
       pence: null,
       date: "",
       evidence: "",
       liability: false,
+      history: [],
     });
   return {
     ...m,
@@ -170,6 +193,11 @@ const probate = (
     deathDate: date,
     administrationStage: "Evidence gathering",
     probateRoute: route,
+    grantRoute: route === "testate" ? "probate of will" : route === "intestate" ? "letters of administration" : "not confirmed",
+    deadlines: complex ? [
+      { id: "d1", title: "Chase fictional property valuation", dueDate: "2026-12-20", done: false, note: "Send chaser to the fictional surveyor." },
+      { id: "d2", title: "Confirm IHT reporting route", dueDate: "2027-01-15", done: false, note: "Review gifts, reliefs and joint interests with the practitioner." },
+    ] : [],
     taxRoute:
       complex || route === "intestate" ? "unreviewed" : "excepted (reviewed)",
     people: [
@@ -268,6 +296,9 @@ const lpa = (id: string, kind: Matter["lpaType"], bad: boolean): Matter => {
         : "Complete synthetic signing pack",
     ),
     lpaType: kind,
+    formVersion: "2023 version",
+    appointmentMethod: "jointly and severally",
+    continuationSheets: 0,
     people: [
       person("donor", "Iris Fen", "Donor", "Self"),
       person(
@@ -352,7 +383,7 @@ export const fixtures: Matter[] = [
         "Client requests a painting for Luca, equal residue shares for both children and revocation of earlier wills. If either child dies first, solicitor to discuss substitution; guardianship instructions require review.",
       ),
     ],
-    willInstructions: {revocation:"revoke previous",fallback:"Discuss substitute beneficiaries if either child dies before the testator.",guardian:"Proposed guardian Mina Lake; confirm children, parental responsibility and appointment circumstances.",additional:""},
+    willInstructions: {revocation:"revoke previous",fallback:"Discuss substitute beneficiaries if either child dies before the testator.",guardian:"Proposed guardian Mina Lake; confirm children, parental responsibility and appointment circumstances.",additional:"",willSearch:"",capacityNotes:"",executionDate:"",witness1:"",witness2:""},
     gifts: [
       {
         id: "g1",
@@ -360,6 +391,8 @@ export const fixtures: Matter[] = [
         kind: "specific",
         instruction: "my painting entitled Harbour at Dusk",
         share: null,
+        condition: "",
+        substitute: "",
       },
       {
         id: "g2",
@@ -367,6 +400,8 @@ export const fixtures: Matter[] = [
         kind: "residue",
         instruction: "Residue",
         share: 50,
+        condition: "",
+        substitute: "",
       },
       {
         id: "g3",
@@ -374,6 +409,8 @@ export const fixtures: Matter[] = [
         kind: "residue",
         instruction: "Residue",
         share: 50,
+        condition: "",
+        substitute: "",
       },
     ],
     checks: [
@@ -429,6 +466,8 @@ export const fixtures: Matter[] = [
         pence: 5000000,
         date: "2026-11-15",
         evidence: "ledger",
+        account: "Fictional estate account",
+        beneficiary: "",
       },
       {
         id: "l2",
@@ -437,6 +476,8 @@ export const fixtures: Matter[] = [
         pence: 200000,
         date: "2026-11-20",
         evidence: "ledger",
+        account: "Fictional estate account",
+        beneficiary: "",
       },
       {
         id: "l3",
@@ -445,9 +486,14 @@ export const fixtures: Matter[] = [
         pence: 3800000,
         date: "2026-11-30",
         evidence: "ledger",
+        account: "Fictional estate account",
+        beneficiary: "Amelia Vale and Rowan Vale (fictional)",
       },
     ],
     statementPence: 1050000,
+    balanceHistory: [
+      { id: "b1", date: "2026-11-30", balancePence: 1000000, note: "Book balance after interim distribution" },
+    ],
     checks: [
       check(
         "liab",
@@ -475,12 +521,22 @@ export const fixtures: Matter[] = [
         label: "Trust cash",
         holder: "Example Bank",
         ownership: "sole",
+        sharePct: null,
         pence: 1250000,
         date: "2026-11-01",
         evidence: "deed",
         liability: false,
+        history: [],
       },
     ],
+    trustTerms: "Fictional discretionary trust terms: income and capital for beneficiaries at trustee discretion.",
+    beneficiaryClasses: "Children and remoter issue of the settlor (fictional).",
+    trusteeEvents: [
+      { id: "te1", name: "Avery Rowan", event: "appointed", date: "2026-11-01", note: "Lead trustee appointed by deed." },
+    ],
+    trsStatus: "unreviewed",
+    trsRef: "",
+    reviewDate: "2027-03-01",
     evidence: [
       ev(
         "deed",

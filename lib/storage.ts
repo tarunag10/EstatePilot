@@ -1,14 +1,21 @@
 import type {
   Asset,
+  BalanceRecord,
   Check,
+  Deadline,
+  Distribution,
   Evidence,
   Gift,
+  HistoryEntry,
   Ledger,
+  Lp3Entry,
   Matter,
   Module,
   Person,
   Review,
   Signer,
+  TrusteeEvent,
+  ValuationRecord,
   WillInstructions,
 } from "./domain.ts";
 import { blankWillInstructions, validAmount, validDate } from "./domain.ts";
@@ -67,10 +74,33 @@ const OWNERSHIPS: Asset["ownership"][] = [
 const LEDGER_KINDS: Ledger["kind"][] = [
   "realisation",
   "receipt",
+  "income",
   "expense",
+  "tax",
   "distribution",
 ];
-const GIFT_KINDS: Gift["kind"][] = ["specific", "residue"];
+const GIFT_KINDS: Gift["kind"][] = ["specific", "residue", "trust"];
+const GRANT_ROUTES: Matter["grantRoute"][] = [
+  "not confirmed",
+  "probate of will",
+  "letters of administration",
+  "letters of administration with will annexed",
+  "renunciation or other (review)",
+];
+const APPOINTMENT_METHODS: Matter["appointmentMethod"][] = [
+  "jointly",
+  "jointly and severally",
+  "not recorded",
+];
+const TRS_STATUSES: Matter["trsStatus"][] = [
+  "unreviewed",
+  "not registerable (reviewed)",
+  "registered",
+  "update required",
+];
+const DISTRIBUTION_STATUSES: Distribution["status"][] = ["planned", "paid", "held"];
+const TRUSTEE_EVENTS: TrusteeEvent["event"][] = ["appointed", "retired"];
+const HISTORY_KINDS: HistoryEntry["kind"][] = ["edit", "approval", "restore", "reopen", "created"];
 const REVOCATIONS: WillInstructions["revocation"][] = [
   "unreviewed",
   "revoke previous",
@@ -146,16 +176,27 @@ function sanitizeEvidence(item: Record<string, unknown>, id: string): Evidence {
   };
 }
 
+function sanitizeValuation(item: Record<string, unknown>, id: string): ValuationRecord {
+  return {
+    id,
+    date: date(item.date),
+    pence: pence(item.pence),
+    note: text(item.note, "", 1000),
+  };
+}
 function sanitizeAsset(item: Record<string, unknown>, id: string): Asset {
+  const share = item.sharePct;
   return {
     id,
     label: text(item.label, "", 300),
     holder: text(item.holder, "", 300),
     ownership: choice(item.ownership, OWNERSHIPS, "unknown"),
+    sharePct: typeof share === "number" && Number.isFinite(share) ? share : null,
     pence: pence(item.pence),
     date: date(item.date),
     evidence: text(item.evidence, "", 120),
     liability: flag(item.liability),
+    history: uniqueIds(rows(item.history), sanitizeValuation),
   };
 }
 
@@ -189,6 +230,8 @@ function sanitizeGift(item: Record<string, unknown>, id: string): Gift {
     instruction: text(item.instruction, "", 4000),
     share:
       typeof share === "number" && Number.isFinite(share) ? share : null,
+    condition: text(item.condition, "", 2000),
+    substitute: text(item.substitute, "", 2000),
   };
 }
 
@@ -200,6 +243,67 @@ function sanitizeLedger(item: Record<string, unknown>, id: string): Ledger {
     pence: pence(item.pence),
     date: date(item.date),
     evidence: text(item.evidence, "", 120),
+    account: text(item.account, "", 200),
+    beneficiary: text(item.beneficiary, "", 200),
+  };
+}
+
+function sanitizeDistribution(item: Record<string, unknown>, id: string): Distribution {
+  return {
+    id,
+    beneficiary: text(item.beneficiary, "", 200),
+    entitlement: text(item.entitlement, "", 500),
+    status: choice(item.status, DISTRIBUTION_STATUSES, "planned"),
+    note: text(item.note, "", 1000),
+  };
+}
+function sanitizeDeadline(item: Record<string, unknown>, id: string): Deadline {
+  return {
+    id,
+    title: text(item.title, "", 300),
+    dueDate: date(item.dueDate),
+    done: flag(item.done),
+    note: text(item.note, "", 1000),
+  };
+}
+function sanitizeBalance(item: Record<string, unknown>, id: string): BalanceRecord {
+  return {
+    id,
+    date: date(item.date),
+    balancePence: pence(item.balancePence),
+    note: text(item.note, "", 1000),
+  };
+}
+function sanitizeTrusteeEvent(item: Record<string, unknown>, id: string): TrusteeEvent {
+  return {
+    id,
+    name: text(item.name, "", 200),
+    event: choice(item.event, TRUSTEE_EVENTS, "appointed"),
+    date: date(item.date),
+    note: text(item.note, "", 1000),
+  };
+}
+function sanitizeLp3(item: Record<string, unknown>, id: string): Lp3Entry {
+  return {
+    id,
+    recipient: text(item.recipient, "", 200),
+    date: date(item.date),
+    method: text(item.method, "", 120),
+    note: text(item.note, "", 1000),
+  };
+}
+function sanitizeHistory(item: Record<string, unknown>, id: string): HistoryEntry {
+  return {
+    id,
+    revision: integer(item.revision),
+    at: text(item.at, "", 40),
+    kind: choice(item.kind, HISTORY_KINDS, "edit"),
+    summary: text(item.summary, "", 500),
+    changes: rows(item.changes).slice(0, 30).map((change) => ({
+      field: text(change.field, "", 200),
+      before: text(change.before, "", 300),
+      after: text(change.after, "", 300),
+    })),
   };
 }
 
@@ -221,6 +325,11 @@ function sanitizeWillInstructions(value: unknown): WillInstructions {
     fallback: text(value.fallback, "", 4000),
     guardian: text(value.guardian, "", 4000),
     additional: text(value.additional, "", 4000),
+    willSearch: text(value.willSearch, "", 4000),
+    capacityNotes: text(value.capacityNotes, "", 4000),
+    executionDate: date(value.executionDate),
+    witness1: text(value.witness1, "", 200),
+    witness2: text(value.witness2, "", 200),
   };
 }
 
@@ -243,10 +352,16 @@ export function sanitizeMatter(value: unknown): Matter | null {
     deathDate: date(value.deathDate),
     administrationStage: choice(value.administrationStage, ADMIN_STAGES, "Intake"),
     probateRoute: choice(value.probateRoute, PROBATE_ROUTES, "unknown"),
+    grantRoute: choice(value.grantRoute, GRANT_ROUTES, "not confirmed"),
+    grantDate: date(value.grantDate),
     taxRoute: choice(value.taxRoute, TAX_ROUTES, "unreviewed"),
     hmrcCode: text(value.hmrcCode, "", 120),
     assets: uniqueIds(rows(value.assets), sanitizeAsset),
+    distributions: uniqueIds(rows(value.distributions), sanitizeDistribution),
     lpaType: choice(value.lpaType, LPA_TYPES, "LP1F"),
+    formVersion: text(value.formVersion, "", 120),
+    appointmentMethod: choice(value.appointmentMethod, APPOINTMENT_METHODS, "not recorded"),
+    continuationSheets: integer(value.continuationSheets),
     signers: uniqueIds(rows(value.signers), sanitizeSigner),
     pages: uniqueIds(rows(value.pages), sanitizeCheck),
     sameDayConfirmed: flag(value.sameDayConfirmed),
@@ -254,6 +369,7 @@ export function sanitizeMatter(value: unknown): Matter | null {
     notificationDate: date(value.notificationDate),
     notificationEvidence: text(value.notificationEvidence, "", 120),
     notificationOrderConfirmed: flag(value.notificationOrderConfirmed),
+    lp3Log: uniqueIds(rows(value.lp3Log), sanitizeLp3),
     registration: choice(value.registration, REGISTRATIONS, "not submitted"),
     registrationRef: text(value.registrationRef, "", 200),
     checks: uniqueIds(rows(value.checks), sanitizeCheck),
@@ -262,6 +378,16 @@ export function sanitizeMatter(value: unknown): Matter | null {
     ledger: uniqueIds(rows(value.ledger), sanitizeLedger),
     openingPence: pence(value.openingPence),
     statementPence: pence(value.statementPence),
+    reservePence: pence(value.reservePence),
+    balanceHistory: uniqueIds(rows(value.balanceHistory), sanitizeBalance),
+    trusteeEvents: uniqueIds(rows(value.trusteeEvents), sanitizeTrusteeEvent),
+    trustTerms: text(value.trustTerms, "", 8000),
+    beneficiaryClasses: text(value.beneficiaryClasses, "", 4000),
+    trsStatus: choice(value.trsStatus, TRS_STATUSES, "unreviewed"),
+    trsRef: text(value.trsRef, "", 200),
+    reviewDate: date(value.reviewDate),
+    deadlines: uniqueIds(rows(value.deadlines), sanitizeDeadline),
+    history: uniqueIds(rows(value.history), sanitizeHistory),
     notes: text(value.notes, "", 20000),
     revision: integer(value.revision),
     reviews: uniqueIds(rows(value.reviews), sanitizeReview),

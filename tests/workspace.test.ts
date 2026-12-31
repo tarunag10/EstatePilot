@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixtures } from "../lib/fixtures.ts";
 import { approve, approved, revise, findings } from "../lib/domain.ts";
-import { portfolio, newPracticeMatter, sortedFindings, undoMatter, findingSection, reviewBrief } from "../lib/workspace.ts";
+import { portfolio, newPracticeMatter, sortedFindings, undoMatter, findingSection, reviewBrief, cloneMatter, nextMatterId, evidenceChecklist, hasMissingEvidence, searchWorkspace, dueState } from "../lib/workspace.ts";
 const get=(id:string)=>structuredClone(fixtures.find(m=>m.id===id)!);
 test("portfolio counts derive from domain checks and sort blockers first",()=>{
   const rows=portfolio(fixtures);
@@ -41,4 +41,33 @@ test("finding navigates to relevant workflow and brief preserves provenance",()=
   assert.match(brief,/£82,970\.00/);
   assert.match(brief,/Northbridge Bank valuation/);
   assert.match(brief,/https:\/\//);
+  assert.match(brief,/Key dates/);
+  assert.match(brief,/Activity history/);
+});
+test("clone, next id, evidence expectations, due dates and workspace search", () => {
+  assert.equal(nextMatterId(fixtures), "EP-009");
+  const copy = cloneMatter(get("EP-001"), "EP-009", "Copy estate");
+  assert.equal(copy.id, "EP-009");
+  assert.equal(copy.revision, 0);
+  assert.equal(copy.reviews.length, 0);
+  assert.equal(copy.history[0].kind, "created");
+  assert.ok(evidenceChecklist(get("EP-003")).some(e => e.kind === "Valuation" && e.required && !e.present));
+  assert.equal(hasMissingEvidence(get("EP-003")), true);
+  assert.equal(hasMissingEvidence(get("EP-001")), false);
+  assert.equal(dueState("2026-12-20", "2026-12-31").state, "overdue");
+  assert.equal(dueState("2026-12-31", "2026-12-31").state, "today");
+  assert.equal(dueState("2027-01-05", "2026-12-31").days, 5);
+  assert.equal(dueState("2026-12-20", "2026-12-31", true).state, "done");
+  assert.ok(searchWorkspace(fixtures, "Harbour at Dusk").some(r => r.matterId === "EP-005" && r.section === "Instructions"));
+  assert.ok(searchWorkspace(fixtures, "Northbridge").some(r => r.matterId === "EP-001" && r.section === "Evidence"));
+  assert.equal(searchWorkspace(fixtures, "a").length, 0);
+});
+test("new practice matter clears history, key dates and module-specific extras", () => {
+  const m = newPracticeMatter(get("EP-003"), "EP-009", "Blank");
+  assert.equal(m.history[0].kind, "created");
+  assert.deepEqual(m.deadlines, []);
+  assert.deepEqual(m.distributions, []);
+  assert.equal(m.grantRoute, "not confirmed");
+  assert.equal(m.reservePence, null);
+  assert.equal(m.trsStatus, "unreviewed");
 });

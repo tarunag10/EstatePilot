@@ -12,7 +12,7 @@ export function buildWill(m: Matter): WillDocument {
   const beneficiary=(id:string)=>identity(m.people.find(p=>p.id===id && p.role==="Beneficiary"),"beneficiary");
   const executors=appointments("Executor"), trustees=appointments("Trustee"), guardians=appointments("Guardian");
   const instructions=m.willInstructions;
-  const specific=m.gifts.filter(g=>g.kind==="specific"), residue=m.gifts.filter(g=>g.kind==="residue");
+  const specific=m.gifts.filter(g=>g.kind==="specific"||g.kind==="trust"), residue=m.gifts.filter(g=>g.kind==="residue");
   const sections:WillSection[]=[
     {heading:"Declaration",lines:["I, "+identity(testator,"testator")+", declare this to be my last will and testament."]},
     {heading:"Revocation",lines:[instructions.revocation==="revoke previous"?"I revoke all earlier wills and codicils made by me.":missing("Revocation and scope of earlier wills")]},
@@ -20,13 +20,15 @@ export function buildWill(m: Matter): WillDocument {
   ];
   if(trustees.length) sections.push({heading:"Trustees",lines:["I appoint "+join(trustees)+" to act as "+(trustees.length===1?"trustee":"trustees")+" of any trusts created by this will. "+missing("Trust terms and powers")]});
   if(guardians.length) sections.push({heading:"Guardians",lines:["Proposed appointment: "+join(guardians)+". "+missing("Children, scope and conditions of appointment")]});
-  if(specific.length) sections.push({heading:"Specific gifts",lines:specific.map(g=>"I give "+(g.instruction.trim()||missing("gift description"))+" to "+beneficiary(g.beneficiary)+".")});
-  sections.push({heading:"Residuary estate",lines:["After payment of my debts, funeral and testamentary expenses and the gifts in this will, I give the residue of my estate in the following shares:",...residue.map(g=>(g.share===null||!Number.isFinite(g.share)||g.share<=0||g.share>100?missing("Share"):g.share+"%")+" to "+beneficiary(g.beneficiary)+"."),...(!residue.length?[missing("Residuary beneficiaries and shares")]:[])]});
+  if(specific.length) sections.push({heading:"Specific gifts",lines:specific.map(g=>"I give "+(g.instruction.trim()||missing("gift description"))+" to "+beneficiary(g.beneficiary)+(g.kind==="trust"?(g.condition.trim()?" on trust subject to: "+g.condition.trim():" on trust (trust terms to be confirmed)"):g.condition.trim()?" subject to: "+g.condition.trim():"")+"."+(g.substitute.trim()?" If this gift fails, it is replaced by: "+g.substitute.trim()+".":""))});
+  sections.push({heading:"Residuary estate",lines:["After payment of my debts, funeral and testamentary expenses and the gifts in this will, I give the residue of my estate in the following shares:",...residue.map(g=>(g.share===null||!Number.isFinite(g.share)||g.share<=0||g.share>100?missing("Share"):g.share+"%")+" to "+beneficiary(g.beneficiary)+(g.condition.trim()?" subject to: "+g.condition.trim():"")+"."+(g.substitute.trim()?" If this gift fails, it is replaced by: "+g.substitute.trim()+".":"")),...(!residue.length?[missing("Residuary beneficiaries and shares")]:[])]});
   const total=residue.reduce((sum,g)=>sum+(g.share??0),0);
   const notes=[
     "Substitute beneficiaries and failed gifts: "+(instructions.fallback.trim()||missing("Instructions")),
     ...(guardians.length?["Guardianship: "+(instructions.guardian.trim()||missing("Instructions"))]:[]),
     ...(instructions.additional.trim()?["Other instructions: "+instructions.additional.trim()]:[]),
+    ...(instructions.willSearch.trim()?["Will search and earlier wills: "+instructions.willSearch.trim()]:[]),
+    ...(instructions.capacityNotes.trim()?["Capacity and knowledge review: "+instructions.capacityNotes.trim()]:[]),
     ...(residue.some(g=>g.share===null||!Number.isFinite(g.share)||g.share<=0||g.share>100)||Math.abs(total-100)>0.00001?["Residuary shares are incomplete or do not add up to 100%."]:[]),
     "Review capacity, knowledge and approval, undue influence, tax, trust terms, contingencies, witness eligibility and execution before any use. This is a limited template, not a final legal instrument."
   ];
