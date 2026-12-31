@@ -15,13 +15,16 @@ test("probate evidence, inventory, export and blocked approval", async ({
   await expect(
     page.getByRole("heading", { name: "Correspondence draft" }),
   ).toBeVisible();
+  await page.getByRole("button",{name:"Close dialog"}).click();
   await page.getByRole("button", { name: /Review & approval/ }).click();
   await expect(
     page.getByRole("button", { name: "Record demo approval" }),
   ).toBeDisabled();
+  await page.getByRole("button", { name: "Open documents" }).click();
+  await page.getByText("Other exports",{exact:true}).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export draft" }).click();
-  expect((await download).suggestedFilename()).toBe("EP-003-draft-matter.json");
+  await page.getByRole("button", { name: "Download JSON (.json)" }).click();
+  expect((await download).suggestedFilename()).toBe("EP-003-matter-data.json");
 });
 test("testate approval invalidated by edit", async ({ page }) => {
   await page.goto("/");
@@ -116,7 +119,7 @@ test("practice portfolio filters, new fictional matter, and direct blocker navig
   await expect(page.locator(".portfolio-row").filter({hasText:"Mabel Rowan estate"})).toBeVisible();
   await expect(page.locator(".portfolio-row").filter({hasText:"Eleanor Vale estate"})).toHaveCount(0);
   await page.locator(".portfolio-row").filter({hasText:"Mabel Rowan estate"}).getByRole("button",{name:"Open matter"}).click();
-  await expect(page.getByRole("heading",{name:"Readiness findings"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Review findings"})).toBeVisible();
   await page.locator(".finding").filter({hasText:"Missing or invalid valuation"}).getByRole("button",{name:"Open inventory"}).click();
   await expect(page.getByRole("heading",{name:"Assets & liabilities"})).toBeVisible();
   await page.getByRole("button",{name:"New fictional matter"}).click();
@@ -205,7 +208,7 @@ test("matter register uses semantic headers, preserves filters and supports keyb
   await action.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading",{name:"Mabel Rowan estate"})).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Readiness findings"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Review findings"})).toBeVisible();
 });
 
 test("responsive workspace and register remain contained at compact and tablet widths", async ({page})=>{
@@ -253,7 +256,7 @@ test("printable draft reports download with real evidence and findings across al
     await page.getByRole("button",{name:new RegExp(name)}).first().click();
     await page.getByRole("button",{name:/Review & approval/}).click();
     const pending=page.waitForEvent("download");
-    await page.getByRole("button",{name:"Draft report (HTML)"}).click();
+    await page.getByRole("button",{name:"Review report (.html)"}).click();
     const report=await pending;
     expect(report.suggestedFilename()).toBe(id+"-draft-report.html");
     const html=await readFile((await report.path())!,"utf8");
@@ -280,4 +283,110 @@ test("Wills and trusts overview and review pass selected automated accessibility
       expect(result.violations).toEqual([]);
     }
   }
+});
+
+test("will instructions generate a real editable Word document and matching HTML preview", async ({page},testInfo)=>{
+  const {readFile}=await import("node:fs/promises");
+  const {execFileSync}=await import("node:child_process");
+  await page.goto("/");
+  await page.getByRole("button",{name:/Nora Lake · will instructions/}).click();
+  await page.getByRole("button",{name:"Instructions",exact:true}).click();
+  await page.getByLabel("Other drafting instructions").fill("Confirm the fictional keepsake details.");
+  await page.getByRole("button",{name:"Preview draft will"}).click();
+  const preview=page.frameLocator('iframe[title="Draft will preview"]');
+  await expect(preview.getByRole("heading",{name:"Last Will and Testament"})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath("will-preview.png"),fullPage:true});
+  await expect(preview.getByText("Other instructions: Confirm the fictional keepsake details.")).toBeVisible();
+  const htmlDownload=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download HTML (.html)"}).click();
+  const html=await htmlDownload;
+  expect(html.suggestedFilename()).toBe("EP-005-draft-will.html");
+  const contents=await readFile((await html.path())!,"utf8");
+  expect(contents).toContain("<!doctype html>");
+  expect(contents).toContain("Confirm the fictional keepsake details.");
+  expect(contents).toContain("Last Will and Testament");
+  const wordDownload=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download Word (.docx)"}).click();
+  const word=await wordDownload;
+  expect(word.suggestedFilename()).toBe("EP-005-draft-will.docx");
+  const xml=execFileSync("unzip",["-p",(await word.path())!,"word/document.xml"],{encoding:"utf8"});
+  expect(xml).toContain("Confirm the fictional keepsake details.");
+  expect(xml).toContain("Last Will and Testament");
+  await page.getByRole("button",{name:"Instructions and review"}).click();
+  await expect(page.frameLocator('iframe[title="Draft will instructions preview"]').getByRole("heading",{name:"Draft will instructions"})).toBeVisible();
+  await page.getByText("Other exports",{exact:true}).click();
+  const dataDownload=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download JSON (.json)"}).click();
+  const data=await dataDownload;
+  expect(data.suggestedFilename()).toBe("EP-005-matter-data.json");
+  expect(JSON.parse(await readFile((await data.path())!,"utf8")).matter.willInstructions.additional).toBe("Confirm the fictional keepsake details.");
+});
+test("each module has a document preview and an unambiguous HTML download", async({page})=>{
+  await page.goto("/");
+  for(const [name,id,heading] of [
+    ["Mabel Rowan estate","EP-003","Draft probate readiness pack"],
+    ["Iris Fen · LP1F","EP-004","Draft LPA preflight report"],
+    ["Vale estate · accounts","EP-006","Draft estate cash accounts"],
+    ["Rowan family trust","EP-008","Draft trust administration register"]
+  ]){
+    await page.getByRole("button",{name:new RegExp(name)}).first().click();
+    await page.getByRole("button",{name:"Open documents"}).click();
+    await expect(page.frameLocator("iframe").getByRole("heading",{name:heading})).toBeVisible();
+    const pending=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Download HTML (.html)"}).click();
+    expect((await pending).suggestedFilename()).toBe(id+"-draft-report.html");
+  }
+});
+test("documents work at small viewport width with no document overflow",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Open navigation"}).click();
+  await page.getByRole("button",{name:"Wills 1"}).click();
+  await page.getByRole("button",{name:"Open documents"}).click();
+  await expect(page.getByRole("button",{name:"Download HTML (.html)"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze()).violations).toEqual([]);
+});
+
+test("correcting the faulty LPA and recording the remaining checks enables manual review",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:/Iris Fen · LP1F/}).click();
+  await page.getByRole("button",{name:"Signing checks"}).click();
+  const cp=page.locator(".record").filter({has:page.getByRole("heading",{name:/certificate provider · Morgan Ash/i})});
+  await cp.getByLabel("Signed date").fill("2026-11-05");
+  const attorney=page.locator(".record").filter({has:page.getByRole("heading",{name:/^attorney · Lea Fen$/i})});
+  await attorney.getByLabel("Witness name").fill("Casey Hart");
+  await attorney.getByLabel("Witness address").fill("Example Lane");
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
+  await page.getByLabel("Notification status").selectOption("not required");
+  for(const name of [/Certificate provider and witnesses independently checked/,/Same original, applicable forms and all pages checked/]) await page.getByRole("checkbox",{name}).check();
+  await page.getByRole("button",{name:"Signing checks"}).click();
+  for(const name of [/Sections 5–8/,/Sections 9–11/,/Sections 12–15/]) await page.getByRole("checkbox",{name}).check();
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await page.getByLabel("Review rationale").fill("Fictional file reviewed and signing details checked.");
+  await expect(page.getByRole("button",{name:"Record demo approval"})).toBeEnabled();
+  await page.getByRole("button",{name:"Record demo approval"}).click();
+  await expect(page.getByText("Demo practitioner approval recorded.")).toBeVisible();
+});
+test("will and estate accounts checks can be completed and then reopen after edits",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:/Nora Lake · will instructions/}).click();
+  for(const check of await page.locator(".checklist input[type=checkbox]").all()) await check.check();
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await page.getByLabel("Review rationale").fill("Instructions and checks reviewed on sample file.");
+  await expect(page.getByRole("button",{name:"Record demo approval"})).toBeEnabled();
+  await page.getByRole("button",{name:"Record demo approval"}).click();
+  await page.getByRole("button",{name:"Instructions",exact:true}).click();
+  await page.getByLabel("Other drafting instructions").fill("Changed instructions");
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await expect(page.getByText("Superseded")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Record demo approval"})).toBeDisabled();
+  await page.getByRole("button",{name:/Vale estate · accounts/}).click();
+  await page.getByRole("button",{name:"Ledger",exact:true}).click();
+  await page.getByLabel("Statement closing cash (GBP)").fill("10000");
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
+  await page.getByRole("checkbox",{name:/Debts, tax and reserves reviewed/}).check();
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await page.getByLabel("Review rationale").fill("Sample balance reconciled.");
+  await expect(page.getByRole("button",{name:"Record demo approval"})).toBeEnabled();
 });

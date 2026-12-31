@@ -8,6 +8,10 @@
 - `lib/assistant.ts`: offline exact-source preview; optional local-only CLI OpenAI-compatible adapter with timeout, HTTPS or loopback, no redirects, JSON structural checks and exact quote checks. Never invokes actions or edits matter state.
 - `app/page.tsx`: single responsive workspace with in-memory state; local download only, no storage on server. Browser reset or refresh discards changes.
 - `app/workbench.tsx`: practice dashboard, evidence inspector (native dialog), financial/signing/residue visualisations.
+- `app/documents.tsx`: document selection, sandboxed previews and format-specific file downloads. Raw JSON is kept in the data export area.
+- `lib/will.ts`: deterministic, limited will drafting template shared by HTML and Word output. Unsettled instructions become placeholders or separate drafting notes.
+- `lib/will-docx.ts`: generates actual Office Open XML using the MIT-licensed docx dependency, loaded only for Word downloads. No model or server call.
+- `lib/report.ts`: standalone HTML reports for all matter types.
 - `lib/workspace.ts`: derived portfolio counts, typed finding routing, blank templates, monotonic undo and plain-text review brief.
 - Tests: Node test runner, Playwright + axe browser fixtures, static build. Tests verify prototype behavior not statutory compliance.
 

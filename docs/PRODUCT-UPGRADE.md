@@ -2,7 +2,7 @@
 
 ## Objective
 
-Upgrade the existing research prototype into a coherent practice workspace for recruiter demos and supervised practitioner research. Preserve the public source-available licence, all existing modules, synthetic-only scope and the approval boundary. No existing CodeCounsel repositories or other deployed services are changed.
+Upgrade the existing research prototype into a coherent practice workspace for product evaluation and supervised practitioner research. Preserve the public source-available licence, all existing modules, synthetic-only scope and the approval boundary. No existing CodeCounsel repositories or other deployed services are changed.
 
 ## Audit and decisions
 

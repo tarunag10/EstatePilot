@@ -61,6 +61,8 @@ export type Gift = {
   instruction: string;
   share: number | null;
 };
+export type WillInstructions = { revocation: "unreviewed" | "revoke previous" | "retain / review"; fallback: string; guardian: string; additional: string };
+export const blankWillInstructions = (): WillInstructions => ({revocation:"unreviewed",fallback:"",guardian:"",additional:""});
 export type Review = {
   id: string;
   reviewer: string;
@@ -103,6 +105,7 @@ export type Matter = {
   registrationRef: string;
   checks: Check[];
   gifts: Gift[];
+  willInstructions: WillInstructions;
   ledger: Ledger[];
   openingPence: number | null;
   statementPence: number | null;
@@ -652,6 +655,13 @@ export function findings(m: Matter): Finding[] {
         "Record proposed appointment.",
         "will",
       );
+    const testator = m.people.find(p=>p.role==="Testator");
+    if (testator && !testator.address.trim()) add("address-"+testator.id,"Testator address missing","Record the testator’s address.","will");
+    if (m.willInstructions.revocation !== "revoke previous") add("will-revocation","Revocation instructions need review","Confirm whether earlier wills should be revoked; retaining an earlier will requires bespoke drafting.","will");
+    if (!m.willInstructions.fallback.trim()) add("will-fallback","Substitute gift instructions missing","Record instructions for gifts that fail or beneficiaries who die first.","will");
+    if (m.people.some(p=>p.role==="Guardian") && !m.willInstructions.guardian.trim()) add("will-guardian","Guardianship instructions missing","Record which children and appointment circumstances the solicitor should review.","will");
+    const recipients = m.people.filter(p=>p.role==="Beneficiary").map(p=>norm(p.name)).filter(Boolean);
+    for (const w of m.people.filter(p=>p.role==="Witness")) if(recipients.includes(norm(w.name)) || norm(w.name) === norm(testator?.name ?? "")) add("will-witness-"+w.id,"Witness conflict","A proposed witness is also the testator or a beneficiary. Review witness eligibility, including spouses and civil partners.","will");
     const residue = m.gifts.filter((g) => g.kind === "residue");
     if (
       !residue.length ||
@@ -659,7 +669,7 @@ export function findings(m: Matter): Finding[] {
         (g) =>
           g.share === null ||
           !Number.isFinite(g.share) ||
-          g.share < 0 ||
+          g.share <= 0 ||
           g.share > 100,
       ) ||
       Math.abs(residue.reduce((n, g) => n + (g.share ?? 0), 0) - 100) > 0.00001
@@ -812,7 +822,7 @@ export function revise(m: Matter, patch: Partial<Matter>): Matter {
     next.taxRoute="unreviewed";
   }
   if (m.module === "Probate" && patch.assets) next.checks=next.checks.map(c=>c.id==="admin-plan"?{...c,done:false}:c);
-  if (m.module === "Wills" && (patch.people || patch.gifts)) next.checks=next.checks.map(c=>({...c,done:false}));
+  if (m.module === "Wills" && (patch.people || patch.gifts || patch.willInstructions)) next.checks=next.checks.map(c=>({...c,done:false}));
   if (m.module === "Trusts" && (patch.people || patch.assets)) next.checks=next.checks.map(c=>({...c,done:false}));
   if (m.module === "Accounts" && (patch.ledger || patch.people || patch.openingPence !== undefined || patch.statementPence !== undefined)) next.checks=next.checks.map(c=>({...c,done:false}));
   if (m.module === "LPA") {
@@ -863,17 +873,17 @@ export function approve(
 }
 export function draftLetter(m: Matter, a: Asset) {
   return (
-    "DRAFT • FICTIONAL MATTER • REVIEW BEFORE USE\n\nTo: " +
+    "DRAFT | FICTIONAL MATTER\n\nTo: " +
     a.holder +
     "\nRe: Estate of " +
     m.deceased +
     " / " +
     m.id +
-    "\n\nPlease confirm the value of " +
+    "\n\nDear Sir or Madam,\n\nPlease confirm the value of " +
     a.label +
     " as at " +
     (m.deathDate || "[date of death]") +
-    ", including any relevant accrued amounts or liabilities and the recorded ownership. Please advise what authority and supporting documents you require. No personal documents are attached to this demonstration.\n\nKind regards,\nPrivate client team (fictional)"
+    ", including any relevant accrued amounts or liabilities and the recorded ownership. Please let us know what documents you require to release this information.\n\nYours faithfully,\nPrivate client team"
   );
 }
 export function exportMatter(m: Matter) {

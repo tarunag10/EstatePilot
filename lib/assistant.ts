@@ -9,7 +9,7 @@ export const offlineAssist = (m: Matter): Suggestion[] => {
   return [
     ...usable.map((e) => ({
       kind: "extraction" as const,
-      text: "Recorded synthetic extract: " + e.excerpt,
+      text: e.excerpt,
       citations: [{ id: e.id, quote: e.excerpt }],
     })),
     ...findings(m)
@@ -23,7 +23,7 @@ export const offlineAssist = (m: Matter): Suggestion[] => {
       }))
       .filter((x) => x.citations.length > 0),
     ...m.assets
-      .filter((a) => a.holder && usable.some((e) => e.id === a.evidence))
+      .filter((a) => m.module==="Probate" && a.holder && usable.some((e) => e.id === a.evidence))
       .map((a) => ({
         kind: "correspondence" as const,
         text: draftLetter(m, a),

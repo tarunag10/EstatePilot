@@ -3,7 +3,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "EstatePilot | Private client workspace",
   description:
-    "Evidence-led private client workflow demonstration for England and Wales. Fictional cases only.",
+    "Private client matter management and document drafting demonstration for England and Wales. Sample cases only.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
