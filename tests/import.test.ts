@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {fixtures} from "../lib/fixtures.ts";
 import {assetsCsv,ledgerCsv} from "../lib/domain.ts";
-import {assetsCsvTemplate,importAssetsCsv,importLedgerCsv,ledgerCsvTemplate,parseCsv} from "../lib/import.ts";
+import {assetsCsvTemplate,assetsJsonExample,importAssets,importAssetsCsv,importLedger,importLedgerCsv,ledgerCsvTemplate,ledgerJsonExample,parseCsv} from "../lib/import.ts";
 
 const ids=()=>{let n=0;return ()=>"import-"+(++n);};
 const get=(id:string)=>structuredClone(fixtures.find(m=>m.id===id)!);
@@ -65,4 +65,29 @@ test("invalid import rows are rejected with row-specific messages",()=>{
   assert.match(l.errors[1],/Date must be/);
   assert.match(l.errors[2],/Amount GBP/);
   assert.match(l.errors[3],/Evidence ID 'nope'/);
+});
+
+test("JSON import accepts arrays or wrapped records and reports schema errors",()=>{
+  const assets=importAssets(assetsJsonExample,["evidence-id"],ids());
+  assert.deepEqual(assets.errors,[]);
+  assert.equal(assets.rows.length,2);
+  assert.equal(assets.rows[0].pence,100000);
+  assert.equal(assets.rows[1].liability,true);
+  const wrapped=importAssets(JSON.stringify({assets:[{description:"Clock, antique",holder:"Family",pence:5000,date:"2026-02-01",evidence:"e1",ownership:"sole"}]}),["e1"],ids());
+  assert.deepEqual(wrapped.errors,[]);
+  assert.equal(wrapped.rows[0].label,"Clock, antique");
+  assert.equal(wrapped.rows[0].pence,5000);
+  const badValue=importAssets(JSON.stringify([{label:"Bad",holder:"Bank",pence:12.5}]),[],ids());
+  assert.match(badValue.errors[0],/Value GBP/);
+  assert.match(importAssets(JSON.stringify({nope:[]}),[],ids()).errors[0],/assets/);
+  assert.match(importAssets("{not json",[],ids()).errors[0],/not valid JSON/);
+  assert.match(importAssets("[1,2]",[],ids()).errors[0],/must be an object/);
+  const ledger=importLedger(ledgerJsonExample,["evidence-id"],ids());
+  assert.deepEqual(ledger.errors,[]);
+  assert.equal(ledger.rows[0].pence,10000);
+  assert.equal(ledger.rows[0].kind,"receipt");
+  const ledgerWrapped=importLedger(JSON.stringify({ledger:[{description:"Refund",type:"expense",date:"2026-03-01",amount:"12.30",account:"Client account"}]}),[],ids());
+  assert.deepEqual(ledgerWrapped.errors,[]);
+  assert.equal(ledgerWrapped.rows[0].pence,1230);
+  assert.equal(ledgerWrapped.rows[0].kind,"expense");
 });
