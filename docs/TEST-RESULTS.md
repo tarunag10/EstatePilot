@@ -32,3 +32,17 @@ CI workflow is included but remote Action status is not asserted here. Deploymen
 | Visual QA | Before/after desktop and mobile; portfolio, LPA overview, exact evidence modal manually inspected |
 
 The first redesigned overview scan flagged insufficient contrast on the matter IDs (4.48:1); darkened that foreground colour and reran the complete browser suite. Local Chromium uses the isolated executable described above. New tests cover portfolio filtering, blank fictional intake, blocker navigation, exact evidence inspection and Escape, text review brief downloads, undo and reset controls, repeat approval safeguards and dependent check invalidation. No client records or external AI calls; no legal accuracy, usability study, full WCAG conformance, cross-browser guarantee, or customer adoption claim.
+
+## v0.3 document-first interface — 31 December 2026
+
+| Check | Observed result |
+| --- | --- |
+| ESLint and TypeScript | Both passed |
+| Node unit/integration tests | 32/32 passed, no domain-rule changes |
+| Next.js static production build | Passed |
+| Playwright Chromium | 14/14 passed on final production export (37.3 seconds in this environment) |
+| Selected axe checks | Zero violations in the scanned overview, portfolio, dialog, LPA signing and review, evidence and ledger states |
+| Responsive verification | 320, 390, 768, 1024 and 1440 CSS pixel widths: document-level overflow checks passed; all five module visualisations tested at 390 and 1440 |
+| Visual and interaction QA | Before/after desktop, probate and LPA overview, signing checks, evidence inspector, mobile portfolio and compact register; semantic headers and keyboard action tested |
+
+Initial compact-width regression exposed 12px toolbar overflow at 320px; fixed the narrow repository control while retaining its accessible name. Manual visual check found a compressed summary at 390px; corrected flex sizing, added a regression assertion and reran the entire suite. This is an actual local Chromium result, not cross-browser certification, full WCAG conformance, or practitioner validation. No legal logic or production services changed; fictional data only.
