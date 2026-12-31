@@ -561,3 +561,125 @@ test("v0.7 workspace tools support key dates, imports, chasers, activity, global
   await page.getByRole("button",{name:"Close",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Fictional refund"})).toBeVisible();
 });
+
+test("v0.7 module editors capture probate, LPA, wills, accounts and trust records",async({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Grant route (recorded)").selectOption("letters of administration with will annexed");
+  await page.getByLabel("Grant date (recorded)").fill("2026-12-15");
+  await page.getByRole("button",{name:"Inventory",exact:true}).click();
+  const property=page.locator(".record").filter({has:page.getByRole("heading",{name:"Family property"})});
+  await property.getByLabel("Ownership share % (optional)").fill("50");
+  await property.getByRole("button",{name:"Add valuation entry"}).click();
+  const valuation=property.locator(".subrecord").last();
+  await valuation.getByLabel("Valuation entry date").fill("2026-12-20");
+  await valuation.getByLabel("Valuation entry amount (GBP)").fill("500000");
+  await valuation.getByLabel("Valuation entry note").fill("Fictional updated estimate");
+  await expect(valuation.getByLabel("Valuation entry amount (GBP)")).toHaveValue("500000");
+  await page.getByRole("button",{name:"Add distribution"}).click();
+  await page.getByLabel("Distribution beneficiary").fill("Fictional residuary beneficiary");
+  await page.getByLabel("Entitlement or basis").fill("Residuary share for review");
+  await expect(page.getByRole("heading",{name:"Fictional residuary beneficiary"})).toBeVisible();
+  await page.getByRole("button",{name:/Iris Fen · LP1F/}).click();
+  await page.getByLabel("Form version").fill("LP1F v3 (fictional)");
+  await page.getByLabel("Attorney appointment method").selectOption("jointly and severally");
+  await page.getByLabel("Continuation sheets").fill("2");
+  await page.getByRole("button",{name:"Signing checks"}).click();
+  for(const heading of ["Appointment sheet","LP3 notification log","Registration timeline"]) await expect(page.getByRole("heading",{name:heading})).toBeVisible();
+  await expect(page.getByText("Witness prompt:").first()).toBeVisible();
+  await expect(page.getByText(/Step 3 · Registration submission/)).toBeVisible();
+  await page.getByRole("button",{name:"Add applicant"}).click();
+  await page.getByRole("button",{name:"Add LP3 entry"}).click();
+  await page.getByLabel("LP3 recipient").fill("Fictional person to notify");
+  await page.getByLabel("LP3 method").fill("Email");
+  await expect(page.getByRole("heading",{name:"Fictional person to notify"})).toBeVisible();
+  await page.getByRole("button",{name:/Nora Lake · will instructions/}).click();
+  await page.getByRole("button",{name:"Instructions",exact:true}).click();
+  await page.getByLabel("Will search and earlier wills").fill("Searched fictional register; none found.");
+  await page.getByLabel("Capacity and knowledge notes").fill("Fictional note for practitioner review.");
+  const giftsPanel=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Gifts",exact:true})});
+  await giftsPanel.getByRole("button",{name:"Add gift"}).click();
+  const gift=giftsPanel.locator("article.record").last();
+  await gift.getByLabel("Gift type").selectOption("trust");
+  await gift.getByLabel("Condition or trust wording").fill("Held for grandchildren until age 25");
+  await gift.getByLabel("Substitute beneficiary").fill("Fictional charity");
+  await expect(gift.getByRole("heading",{name:"Trust gift"})).toBeVisible();
+  const clauses=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Clause library",exact:true})});
+  await clauses.getByRole("button",{name:"Add clause to instructions"}).first().click();
+  await expect(page.getByLabel("Other drafting instructions")).toHaveValue(/Revocation of earlier wills/);
+  await page.getByLabel("Execution date (recorded)").fill("2026-12-20");
+  await page.getByLabel("Witness 1 name").fill("Fictional Witness One");
+  await page.getByLabel("Witness 2 name").fill("Fictional Witness Two");
+  await page.getByRole("button",{name:/Vale estate · accounts/}).click();
+  await page.getByRole("button",{name:"Ledger",exact:true}).click();
+  const ledgerPanel=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Estate accounts ledger",exact:true})});
+  await ledgerPanel.getByRole("button",{name:"Add transaction"}).click();
+  const tx=ledgerPanel.locator("article.record").last();
+  await tx.getByLabel("Description").fill("Fictional interest");
+  await tx.getByLabel("Category").selectOption("income");
+  await tx.getByLabel("Amount (GBP)").fill("12.50");
+  await tx.getByLabel("Transaction date").fill("2026-12-01");
+  await tx.getByLabel("Account (optional)").fill("Client account");
+  await expect(tx.getByLabel("Account (optional)")).toHaveValue("Client account");
+  await page.getByLabel("Reserve held (GBP)").fill("1000");
+  await expect(page.getByText(/Computed cash above recorded reserve/)).toBeVisible();
+  await page.getByRole("button",{name:"Add balance entry"}).click();
+  const balance=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Balance history"})}).locator("article.record").last();
+  await balance.getByLabel("Balance entry date").fill("2026-11-30");
+  await balance.getByLabel("Balance entry amount (GBP)").fill("10000");
+  await balance.getByLabel("Balance entry note").fill("Fictional interim balance");
+  const statements=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Beneficiary statements"})});
+  await expect(statements.getByRole("heading",{name:"Amelia Vale and Rowan Vale (fictional)"})).toBeVisible();
+  const statementDownload=page.waitForEvent("download");
+  await statements.getByRole("button",{name:"Download statement (.txt)"}).click();
+  expect((await statementDownload).suggestedFilename()).toBe("EP-006-beneficiary-1-statement.txt");
+  await page.getByRole("button",{name:/Rowan family trust/}).click();
+  await page.getByRole("button",{name:"Trust assets"}).click();
+  for(const heading of ["Trust terms and beneficiaries","Trust registration (TRS)","Trustee events"]) await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
+  await page.getByLabel("Trust terms (recorded)").fill("Fictional discretionary trust terms.");
+  await page.getByLabel("Beneficiary classes (recorded)").fill("Fictional grandchildren and their issue.");
+  await page.getByLabel("TRS status (recorded)").selectOption("registered");
+  await page.getByLabel("TRS reference").fill("Fictional TRS-123");
+  await page.getByLabel("Next trust review date").fill("2027-06-30");
+  await page.getByRole("button",{name:"Add trustee event"}).click();
+  const trustEvent=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Trustee events",exact:true})}).locator("article.record").last();
+  await trustEvent.getByLabel("Trustee name").fill("Fictional New Trustee");
+  await trustEvent.getByRole("combobox",{name:"Trustee event",exact:true}).selectOption("retired");
+  await trustEvent.getByLabel("Trustee event date").fill("2026-12-10");
+  await expect(trustEvent.getByRole("heading",{name:"Fictional New Trustee"})).toBeVisible();
+});
+
+test("v0.7 assist offers offline letters, clear review labels, audit lines and save to notes",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Assist",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Offline letter templates"})).toBeVisible();
+  await page.getByLabel("Letter template").selectOption("documents");
+  await page.getByRole("button",{name:"Generate letter"}).click();
+  await expect(page.locator(".letter-preview pre")).toContainText("DOCUMENT REQUEST");
+  const letter=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download letter (.txt)"}).click();
+  expect((await letter).suggestedFilename()).toBe("EP-003-documents-letter.txt");
+  const assistance=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Evidence-linked assistance"})});
+  await expect(assistance.getByText("Confirmed source extract").first()).toBeVisible();
+  await expect(assistance.locator(".audit-line").first()).toContainText("Evidence audit:");
+  await assistance.getByRole("button",{name:"Save to notes"}).first().click();
+  await expect(page.getByText("Suggestion and evidence audit line saved to matter notes.")).toBeVisible();
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
+  await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue(/\[Saved suggestion/);
+  await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue(/Evidence audit:/);
+});
+
+test("v0.7 module panels, assist, activity and search pass selected automated accessibility checks",async({page})=>{
+  await page.goto("/");
+  const scan=async()=>{const report=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();expect(report.violations).toEqual([]);};
+  for(const [matter,tab] of [
+    [/Mabel Rowan estate/,"Overview"],[/Mabel Rowan estate/,"Inventory"],[/Mabel Rowan estate/,"Assist"],[/Mabel Rowan estate/,"Activity"],
+    [/Iris Fen · LP1F/,"Signing checks"],[/Nora Lake · will instructions/,"Instructions"],[/Vale estate · accounts/,"Ledger"],[/Rowan family trust/,"Trust assets"],
+  ] as const){
+    await page.getByRole("button",{name:matter}).first().click();
+    await page.getByRole("button",{name:tab,exact:true}).click();
+    await scan();
+  }
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Search all matters and records").fill("Harbour");
+  await scan();
+});
