@@ -16,6 +16,10 @@ npm run dev
 
 Open http://localhost:3000. The opening matter is an estate with a missing property valuation and unresolved tax reporting. Select other fictional matters from the sidebar. The browser holds edits only for the session; **Reset synthetic data** restores fixtures. Do not enter real client or personal information.
 
+## Interface design
+
+The v0.3 document-first workspace uses a neutral split-pane layout, semantic matter register, compact review summaries, and consistent native-feeling controls. See [design refinement](docs/DESIGN-REFINEMENT.md) for the Apple HIG-informed decisions, scope and verification.
+
 ## Demonstration scope
 
 | Workflow | Demonstrated |

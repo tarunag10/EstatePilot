@@ -189,3 +189,40 @@ test("LPA signing and review, evidence register and ledger meet selected automat
   await page.getByRole("button",{name:"Ledger",exact:true}).click();
   await scan();
 });
+
+test("matter register uses semantic headers, preserves filters and supports keyboard access", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button",{name:"Practice overview"}).click();
+  const table=page.getByRole("table");
+  await expect(table.getByRole("columnheader",{name:"Matter",exact:true})).toBeVisible();
+  await expect(table.getByRole("columnheader",{name:"First outstanding finding"})).toBeVisible();
+  await expect(table.getByRole("rowheader",{name:/Mabel Rowan estate/})).toBeVisible();
+  const search=page.getByRole("textbox",{name:"Search portfolio"});
+  await search.focus();
+  await page.keyboard.type("Mabel");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  const action=table.getByRole("button",{name:"Open matter"});
+  await action.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading",{name:"Mabel Rowan estate"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Readiness findings"})).toBeVisible();
+});
+
+test("responsive workspace and register remain contained at compact and tablet widths", async ({page})=>{
+  for(const width of [320,390,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/");
+    await expect(page.getByRole("heading",{name:"Mabel Rowan estate"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(width<=960) await page.getByRole("button",{name:"Open navigation"}).click();
+    await page.getByRole("button",{name:"Practice overview"}).click();
+    await expect(page.getByRole("table")).toBeVisible();
+    if(width<=680) expect(await page.locator(".portfolio-hero>div").evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(200);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.getByRole("button",{name:"New fictional matter"}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});

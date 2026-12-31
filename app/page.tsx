@@ -31,7 +31,7 @@ import {
   Scale,
   Layers3,
   ArrowRight,
-  Sparkles,
+  FileSearch,
   Undo2,
   ListChecks,
   FileText,
@@ -284,6 +284,7 @@ function App() {
   const [undo, setUndo] = useState<Record<string, Matter>>({});
   const [matterStatus, setMatterStatus] = useState("all");
   const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -295,6 +296,19 @@ function App() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+  useEffect(() => {
+    // Keep the selected matter visible in the compact, horizontally scrolling list.
+    const ensureVisible = () => {
+      const list = listRef.current;
+      const current = list?.querySelector<HTMLButtonElement>(".matter.selected");
+      if (!list || !current || !window.matchMedia("(max-width: 680px)").matches) return;
+      const area = list.getBoundingClientRect(), item = current.getBoundingClientRect();
+      if (item.left < area.left || item.right > area.right) list.scrollLeft += item.left - area.left - 1;
+    };
+    ensureVisible();
+    window.addEventListener("resize", ensureVisible);
+    return () => window.removeEventListener("resize", ensureVisible);
+  }, [selected, showPortfolio, filter]);
   const m = matters.find((x) => x.id === selected) ?? matters[0];
   const result = sortedFindings(m);
   const blockers = result.filter((x) => x.level === "blocker");
@@ -596,12 +610,13 @@ function App() {
   function overview() {
     return (
       <>
-        <section className="review-hero">
-          <div className="hero-content"><div className="micro-label"><ListChecks size={16}/> Matter readiness</div>
+        <section className={"review-hero "+(blockers.length?"has-blockers":"clear")}>
+          <div className="hero-content"><div className="micro-label"><ListChecks size={15}/> Matter readiness</div>
           <h2>{accepted ? "Review recorded" : blockers.length ? "Resolve outstanding checks" : "Ready for practitioner review"}</h2>
           <p>{accepted ? "Approval relates to this revision only." : blockers.length ? blockers.length + " blocking findings need attention before demo approval." : "No blocking prototype checks. Independent review is still required."}</p>
-          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Open review queue" : "Open practitioner review"} <ArrowRight size={16}/></button></div>
-          <div className="hero-side"><span>Current revision</span><strong>{String(m.revision).padStart(2,"0")}</strong><span>{m.evidence.filter(e=>e.confirmed).length} of {m.evidence.length} evidence records confirmed</span></div>
+          </div>
+          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Open review queue" : "Open practitioner review"} <ArrowRight size={16}/></button>
+          <div className="hero-side"><span>Revision</span><strong>{String(m.revision).padStart(2,"0")}</strong></div>
         </section>
         <div className="metrics">
           <Metric label="Workflow" value={m.module === "Probate" ? m.administrationStage : m.module === "LPA" ? m.lpaType : modNames[m.module]} sub={m.module==="Probate"?"Manually tracked stage":"Current matter type"} />
@@ -1548,7 +1563,7 @@ function App() {
       <aside id="module-navigation" className={"sidebar " + (mobile ? "open" : "")}>
         <div className="brand">
           <div className="brand-mark">
-            <Scale size={25} />
+            <Scale size={23} strokeWidth={1.65} />
           </div>
           <div>
             <strong>EstatePilot</strong>
@@ -1556,26 +1571,29 @@ function App() {
           </div>
         </div>
         <div className="workspace">
-          <span>WORKSPACE</span>
           <b>Private client</b>
           <small>England & Wales</small>
         </div>
         <nav aria-label="Modules">
-          <button className={"nav "+(showPortfolio?"active":"")} onClick={()=>{setShowPortfolio(true);setShowSources(false);setMobile(false);scrollMain();}}><Layers3 size={19}/> Practice overview</button>
+          <div className="nav-caption">Practice</div>
+          <button className={"nav "+(showPortfolio?"active":"")} aria-current={showPortfolio?"page":undefined} onClick={()=>{setShowPortfolio(true);setShowSources(false);setMobile(false);scrollMain();}}><Layers3 size={19}/> Practice overview</button>
 
           <button
-            className={filter === "All" && !showPortfolio ? "nav active" : "nav"}
+            className={filter === "All" && !showPortfolio && !showSources ? "nav active" : "nav"}
+            aria-current={filter==="All"&&!showPortfolio&&!showSources?"page":undefined}
             onClick={() => selectModule("All")}
           >
             <LayoutDashboard size={19} /> All matters{" "}
             <span>{matters.length}</span>
           </button>
+          <div className="nav-caption module-caption">Workflows</div>
           {(Object.keys(moduleIcons) as Module[]).map((k) => {
             const I = moduleIcons[k];
             return (
               <button
                 key={k}
-                className={filter === k && !showPortfolio ? "nav active" : "nav"}
+                className={filter === k && !showPortfolio && !showSources ? "nav active" : "nav"}
+                aria-current={filter===k&&!showPortfolio&&!showSources?"page":undefined}
                 onClick={() => selectModule(k)}
               >
                 <I size={19} />
@@ -1587,7 +1605,8 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <button
-            className="nav"
+            className={"nav "+(showSources?"active":"")}
+            aria-current={showSources?"page":undefined}
             onClick={() => {
               setShowPortfolio(false);
               setShowSources(true);
@@ -1600,9 +1619,8 @@ function App() {
             <RotateCcw size={18} /> Reset synthetic data
           </button>
           <div className="demo-note">
-            <span className="dot" /> Research demonstration
-            <br />
-            <small>No real client data</small>
+            <span className="dot" /> Demonstration workspace
+            <small>Fictional records only</small>
           </div>
         </div>
       </aside>
@@ -1638,8 +1656,9 @@ function App() {
               target="_blank"
               rel="noreferrer"
               className="repo-link"
+              aria-label="Repository"
             >
-              Repository <ArrowUpRight size={15} />
+              <span className="repo-label">Repository</span> <ArrowUpRight size={15} />
             </a>
           </div>
         </header>
@@ -1663,7 +1682,7 @@ function App() {
               />
             </label>
             <label className="status-filter"><span className="sr-only">Filter matters by status</span><select value={matterStatus} onChange={e=>setMatterStatus(e.target.value)}><option value="all">All statuses</option><option value="blocked">Action required</option><option value="ready">Awaiting review</option><option value="approved">Demo approved</option></select></label>
-            <div className="matter-items">
+            <div className="matter-items" ref={listRef}>
               {listed.map((x) => {
                 const I = moduleIcons[x.module];
                 const blocks = findings(x).filter(
@@ -1676,24 +1695,13 @@ function App() {
                     onClick={() => switchMatter(x.id)}
                     aria-current={m.id === x.id ? "true" : undefined}
                   >
-                    <div className="matter-line">
-                      <span className="case-icon">
-                        <I size={16} />
-                      </span>
-                      <span className="case-num">{x.id}</span>
-                      <span
-                        className={"case-dot " + (blocks ? "red" : "green")}
-                      />
+                    <span className="case-icon"><I size={18} strokeWidth={1.7}/></span>
+                    <div className="matter-details">
+                      <div className="matter-line"><span className="case-num">{x.id}</span><span className={"case-dot "+(blocks?"red":"green")} aria-hidden="true"/></div>
+                      <strong>{x.title}</strong>
+                      <small>{x.subtitle}</small>
+                      <span className="case-status">{approved(x)?"Approved":blocks?blocks+" blockers":"Ready for review"}</span>
                     </div>
-                    <strong>{x.title}</strong>
-                    <small>{x.subtitle}</small>
-                    <span className="case-status">
-                      {approved(x)
-                        ? "Approved"
-                        : blocks
-                          ? blocks + " blockers"
-                          : "Ready for review"}
-                    </span>
                   </button>
                 );
               })}
@@ -1794,7 +1802,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : v === "Assist" ? (<Sparkles size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
+                      ) : v === "Assist" ? (<FileSearch size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
