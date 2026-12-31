@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   ArrowLeft,
@@ -29,7 +29,15 @@ import {
   Check,
   CircleDot,
   Scale,
+  Layers3,
+  ArrowRight,
+  Sparkles,
+  Undo2,
+  ListChecks,
+  FileText,
 } from "lucide-react";
+import { Portfolio, Modal, EvidenceInspector, MatterVisual, labels } from "./workbench";
+import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, type ReviewFilter } from "../lib/workspace";
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
 import {
@@ -264,15 +272,40 @@ function App() {
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState("");
   const [showSources, setShowSources] = useState(false);
+  const [showPortfolio, setShowPortfolio] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
+  const [inspected, setInspected] = useState("");
+  const [activeEvidence, setActiveEvidence] = useState("");
+  const [highlighted, setHighlighted] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createTitle, setCreateTitle] = useState("");
+  const [createType, setCreateType] = useState("EP-001");
+  const [resetOpen, setResetOpen] = useState(false);
+  const [undo, setUndo] = useState<Record<string, Matter>>({});
+  const [matterStatus, setMatterStatus] = useState("all");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (searchRef.current) {event.preventDefault(); searchRef.current.focus();}
+      }
+      if (event.key === "Escape") setMobile(false);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
   const m = matters.find((x) => x.id === selected) ?? matters[0];
-  const result = findings(m);
+  const result = sortedFindings(m);
   const blockers = result.filter((x) => x.level === "blocker");
   const accepted = approved(m);
   const t = totals(m);
   const r = reconcile(m);
   const update = (patch: Partial<Matter>) => {
+    setUndo(old => ({...old, [m.id]: structuredClone(m)}));
     setMatters((old) => old.map((x) => (x.id === m.id ? revise(x, patch) : x)));
     setMessage("");
+    setDraft("");
   };
   const switchMatter = (id: string) => {
     setSelected(id);
@@ -282,6 +315,12 @@ function App() {
     setDraft("");
     setMobile(false);
     setShowSources(false);
+    setShowPortfolio(false);
+    setInspected("");
+    setActiveEvidence("");
+    setReviewFilter("all");
+    setHighlighted("");
+    scrollMain();
   };
   const editRow = <T extends { id: string }>(
     rows: T[],
@@ -312,6 +351,7 @@ function App() {
   const listed = matters.filter(
     (x) =>
       (filter === "All" || x.module === filter) &&
+      (matterStatus === "all" || (matterStatus === "blocked" && findings(x).some(f => f.level === "blocker")) || (matterStatus === "ready" && !approved(x) && !findings(x).some(f => f.level === "blocker")) || (matterStatus === "approved" && approved(x))) &&
       [x.title, x.id, x.subtitle]
         .join(" ")
         .toLowerCase()
@@ -319,6 +359,10 @@ function App() {
   );
   const selectModule = (module: Module | "All") => {
     setFilter(module);
+    setShowPortfolio(false);
+    setShowSources(false);
+    setMobile(false);
+    setMatterStatus("all");
     setQuery("");
     if (module !== "All" && m.module !== module) {
       const next = matters.find((x) => x.module === module);
@@ -327,11 +371,44 @@ function App() {
   };
   const reset = () => {
     setMatters(copySeed());
+    setUndo({});
+    setResetOpen(false);
+    setMatterStatus("all");
     switchMatter("EP-003");
     setFilter("All");
     setQuery("");
     setMessage("Fictional demo reset.");
   };
+  function createMatter() {
+    const template = fixtures.find(x => x.id === createType);
+    if (!template || !createTitle.trim()) return;
+    let n = 9;
+    while (matters.some(x => x.id === "EP-" + String(n).padStart(3,"0"))) n++;
+    const newMatter = newPracticeMatter(template, "EP-" + String(n).padStart(3,"0"), createTitle);
+    setMatters(old => [...old,newMatter]); setFilter("All"); setQuery(""); setMatterStatus("all");
+    switchMatter(newMatter.id); setCreateOpen(false); setCreateTitle(""); setMessage("New fictional matter created.");
+  }
+  function openEvidence(id:string) {
+    setInspected(id);
+  }
+  function openFinding(f: (typeof result)[number]) {
+    const section = findingSection(m,f);
+    setTab(section); setMessage(""); setDraft("");
+    const candidates = section === "Inventory" || section === "Trust assets" ? m.assets :
+      section === "Signing checks" ? m.signers : section === "People" ? m.people :
+      section === "Ledger" ? m.ledger : section === "Instructions" ? m.gifts : [];
+    const entry = candidates.find(x => f.id.endsWith("-" + x.id) || f.id.startsWith("order-"+x.id+"-") || f.id.startsWith("same-"+x.id+"-"));
+    setHighlighted(entry?.id ?? "");
+    if (entry) requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById("record-"+entry.id)?.scrollIntoView({block:"center",behavior:"instant"})));
+    else scrollMain();
+  }
+  function restoreEdit() {
+    const previous = undo[m.id];
+    if (!previous) return;
+    setMatters(old=>old.map(x=>x.id===m.id?undoMatter(x,previous):x));
+    setUndo(old=>{const next={...old}; delete next[m.id]; return next;});
+    setDraft(""); setMessage("Previous edit restored as a new revision. Approval remains superseded.");
+  }
   function evidenceField(value: string, change: (s: string) => void) {
     return (
       <label className="field">
@@ -428,7 +505,7 @@ function App() {
           const change = (patch: Partial<Asset>) =>
             update({ assets: editRow(m.assets, a.id, patch) });
           return (
-            <article className="record" key={a.id}>
+            <article id={"record-"+a.id} className={"record "+(highlighted===a.id?"highlight-record":"")} key={a.id}>
               <div className="record-head">
                 <h3>{a.label || "New inventory item"}</h3>
                 <div className="actions">
@@ -519,23 +596,15 @@ function App() {
   function overview() {
     return (
       <>
+        <section className="review-hero">
+          <div className="hero-content"><div className="micro-label"><ListChecks size={16}/> Matter readiness</div>
+          <h2>{accepted ? "Review recorded" : blockers.length ? "Resolve outstanding checks" : "Ready for practitioner review"}</h2>
+          <p>{accepted ? "Approval relates to this revision only." : blockers.length ? blockers.length + " blocking findings need attention before demo approval." : "No blocking prototype checks. Independent review is still required."}</p>
+          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Open review queue" : "Open practitioner review"} <ArrowRight size={16}/></button></div>
+          <div className="hero-side"><span>Current revision</span><strong>{String(m.revision).padStart(2,"0")}</strong><span>{m.evidence.filter(e=>e.confirmed).length} of {m.evidence.length} evidence records confirmed</span></div>
+        </section>
         <div className="metrics">
-          <Metric
-            label="Review status"
-            value={
-              accepted
-                ? "Approved"
-                : blockers.length
-                  ? "Action required"
-                  : "Awaiting review"
-            }
-            sub={
-              accepted
-                ? "Demo approval recorded"
-                : "Practitioner sign-off required"
-            }
-            style={blockers.length ? "attention" : ""}
-          />
+          <Metric label="Workflow" value={m.module === "Probate" ? m.administrationStage : m.module === "LPA" ? m.lpaType : modNames[m.module]} sub={m.module==="Probate"?"Manually tracked stage":"Current matter type"} />
           <Metric
             label="Open blockers"
             value={blockers.length}
@@ -577,6 +646,34 @@ function App() {
           />
         </div>
         <div className="overview-grid">
+          <Panel
+            title="Next actions"
+            description="Deterministic findings; prioritised for human review"
+          >
+            <div className="actionlist">
+              {result.slice(0, 5).map((f) => (
+                <button key={f.id} className="action-item action-button" onClick={()=>openFinding(f)}>
+                  <div className={"action-icon " + f.level}>
+                    <AlertCircle size={18} />
+                  </div>
+                  <div>
+                    <h3>{f.title}</h3>
+                    <p>{f.detail}</p>
+                  </div>
+                  <ChevronRight size={16} className="action-chevron"/>
+                </button>
+              ))}
+              {!result.length && (
+                <div className="success-box">
+                  <CheckCircle2 /> No recorded blockers. Review the full file
+                  before approval.
+                </div>
+              )}
+            </div>
+            <Button onClick={() => setTab("Review & approval")}>
+              View all findings <ChevronRight size={16} />
+            </Button>
+          </Panel>
           <Panel
             title="Matter intake"
             description="Structured case details"
@@ -704,34 +801,8 @@ function App() {
               onChange={(v) => update({ notes: v })}
             />
           </Panel>
-          <Panel
-            title="Next actions"
-            description="Deterministic findings; prioritised for human review"
-          >
-            <div className="actionlist">
-              {result.slice(0, 5).map((f) => (
-                <div key={f.id} className="action-item">
-                  <div className={"action-icon " + f.level}>
-                    <AlertCircle size={18} />
-                  </div>
-                  <div>
-                    <h3>{f.title}</h3>
-                    <p>{f.detail}</p>
-                  </div>
-                </div>
-              ))}
-              {!result.length && (
-                <div className="success-box">
-                  <CheckCircle2 /> No recorded blockers. Review the full file
-                  before approval.
-                </div>
-              )}
-            </div>
-            <Button onClick={() => setTab("Review & approval")}>
-              View all findings <ChevronRight size={16} />
-            </Button>
-          </Panel>
         </div>
+        <MatterVisual matter={m} open={()=>setTab(moduleTab)} />
         <Panel
           title="Workflow checkpoints"
           description="Record review against actual fictional evidence, then complete the approval step."
@@ -792,7 +863,7 @@ function App() {
           const change = (patch: Partial<Person>) =>
             update({ people: editRow(m.people, p.id, patch) });
           return (
-            <article key={p.id} className="record">
+            <article id={"record-"+p.id} key={p.id} className={"record "+(highlighted===p.id?"highlight-record":"")}>
               <div className="record-head">
                 <h3>
                   {p.name || "New person"}{" "}
@@ -909,11 +980,12 @@ function App() {
               }),
             });
           return (
-            <article key={e.id} className="record">
+            <article key={e.id} id={"evidence-"+e.id} className={"record "+(activeEvidence===e.id?"highlight-record":"")}>
               <div className="record-head">
                 <h3>
                   <Files size={17} /> {e.title || "New synthetic record"}
                 </h3>
+                <button className="text-link" onClick={()=>openEvidence(e.id)}><FileText size={15}/> Inspect</button>
                 <Status type={e.confirmed ? "ready" : "pending"}>
                   {e.confirmed ? "Confirmed" : "Unconfirmed"}
                 </Status>
@@ -955,6 +1027,7 @@ function App() {
                 <label className="task-label">
                   <input
                     type="checkbox"
+                    disabled={!e.confirmed && (!e.excerpt.trim() || !validDate(e.date))}
                     checked={e.confirmed}
                     onChange={(v) => change({ confirmed: v.target.checked })}
                   />{" "}
@@ -1029,7 +1102,7 @@ function App() {
             const change = (patch: Partial<Signer>) =>
               update({ signers: editRow(m.signers, s.id, patch) });
             return (
-              <article className="record" key={s.id}>
+              <article id={"record-"+s.id} className={"record "+(highlighted===s.id?"highlight-record":"")} key={s.id}>
                 <div className="record-head">
                   <h3>
                     {s.role} · {s.name}
@@ -1133,7 +1206,7 @@ function App() {
           const change = (patch: Partial<Gift>) =>
             update({ gifts: editRow(m.gifts, g.id, patch) });
           return (
-            <article className="record" key={g.id}>
+            <article id={"record-"+g.id} className={"record "+(highlighted===g.id?"highlight-record":"")} key={g.id}>
               <div className="record-head">
                 <h3>
                   {g.kind === "residue" ? "Residuary gift" : "Specific gift"}
@@ -1251,7 +1324,7 @@ function App() {
           const change = (patch: Partial<Ledger>) =>
             update({ ledger: editRow(m.ledger, l.id, patch) });
           return (
-            <article key={l.id} className="record">
+            <article id={"record-"+l.id} key={l.id} className={"record "+(highlighted===l.id?"highlight-record":"")}>
               <div className="record-head">
                 <h3>{l.description || "New transaction"}</h3>
                 <Button
@@ -1323,7 +1396,7 @@ function App() {
                 key={j}
                 title={c.quote}
                 className="evidence-link"
-                onClick={() => setTab("Evidence")}
+                onClick={() => openEvidence(c.id)}
               >
                 <Files size={14} />
                 {m.evidence.find((e) => e.id === c.id)?.title}
@@ -1352,7 +1425,10 @@ function App() {
               {result.length - blockers.length} advisory findings
             </Status>
           </div>
-          {result.map((f) => (
+          <div className="segmented" aria-label="Filter findings">
+            {([["all","All findings"],["blockers","Blockers"],["advisory","Advisory"]] as const).map(([v,label])=><button key={v} aria-pressed={reviewFilter===v} onClick={()=>setReviewFilter(v)}>{label}</button>)}
+          </div>
+          {result.filter(f=>reviewFilter==="all" || (reviewFilter==="blockers" ? f.level==="blocker":f.level==="review")).map((f) => (
             <article className="finding" key={f.id}>
               <Status type={f.level === "blocker" ? "blocked" : "pending"}>
                 {f.level === "blocker" ? "Blocker" : "Review"}
@@ -1360,11 +1436,12 @@ function App() {
               <div>
                 <h3>{f.title}</h3>
                 <p>{f.detail}</p>
+                <button className="text-link" onClick={()=>openFinding(f)}>Open {findingSection(m,f).toLowerCase()} <ArrowRight size={14}/></button>
                 {f.refs.map((id) => (
                   <button
                     key={id}
                     className="evidence-link"
-                    onClick={() => setTab("Evidence")}
+                    onClick={() => openEvidence(id)}
                   >
                     <Files size={14} />
                     {m.evidence.find((e) => e.id === id)?.title}
@@ -1383,6 +1460,7 @@ function App() {
               </div>
             </article>
           ))}
+          {result.length>0 && !result.some(f=>reviewFilter==="all" || (reviewFilter==="blockers"?f.level==="blocker":f.level==="review")) && <Empty text="No findings in this category."/>}
           {!result.length && (
             <div className="success-box">
               <CheckCircle2 /> No outstanding prototype checks. This is not a
@@ -1467,7 +1545,7 @@ function App() {
       <a href="#main" className="skip">
         Skip to matter workspace
       </a>
-      <aside className={"sidebar " + (mobile ? "open" : "")}>
+      <aside id="module-navigation" className={"sidebar " + (mobile ? "open" : "")}>
         <div className="brand">
           <div className="brand-mark">
             <Scale size={25} />
@@ -1483,8 +1561,10 @@ function App() {
           <small>England & Wales</small>
         </div>
         <nav aria-label="Modules">
+          <button className={"nav "+(showPortfolio?"active":"")} onClick={()=>{setShowPortfolio(true);setShowSources(false);setMobile(false);scrollMain();}}><Layers3 size={19}/> Practice overview</button>
+
           <button
-            className={filter === "All" ? "nav active" : "nav"}
+            className={filter === "All" && !showPortfolio ? "nav active" : "nav"}
             onClick={() => selectModule("All")}
           >
             <LayoutDashboard size={19} /> All matters{" "}
@@ -1495,7 +1575,7 @@ function App() {
             return (
               <button
                 key={k}
-                className={filter === k ? "nav active" : "nav"}
+                className={filter === k && !showPortfolio ? "nav active" : "nav"}
                 onClick={() => selectModule(k)}
               >
                 <I size={19} />
@@ -1509,13 +1589,14 @@ function App() {
           <button
             className="nav"
             onClick={() => {
+              setShowPortfolio(false);
               setShowSources(true);
               setMobile(false);
             }}
           >
             <BookOpen size={18} /> Legal sources
           </button>
-          <button className="nav" onClick={reset}>
+          <button className="nav" onClick={()=>setResetOpen(true)}>
             <RotateCcw size={18} /> Reset synthetic data
           </button>
           <div className="demo-note">
@@ -1537,13 +1618,16 @@ function App() {
           <button
             className="icon mobile-menu"
             aria-label="Open navigation"
+            aria-expanded={mobile}
+            aria-controls="module-navigation"
             onClick={() => setMobile(!mobile)}
           >
             <PanelLeft size={23} />
           </button>
+          <button className="mobile-matters" onClick={()=>{if(showPortfolio){setShowPortfolio(false);setFilter("All");}requestAnimationFrame(()=>document.querySelector(".matter-list")?.scrollIntoView({block:"start",behavior:"instant"}));}}>Matters</button>
           <div className="crumb">
             <BriefcaseBusiness size={17} /> Private client{" "}
-            <ChevronRight size={15} /> {modNames[m.module]}
+            <ChevronRight size={15} /> {showPortfolio ? "Practice overview" : modNames[m.module]}
           </div>
           <div className="top-actions">
             <span className="fiction">
@@ -1560,23 +1644,25 @@ function App() {
           </div>
         </header>
         <div className="content">
-          <section className="matter-list" aria-label="Demonstration matters">
+          {!showPortfolio && <section className="matter-list" aria-label="Demonstration matters">
             <div className="list-head">
               <div>
                 <h2>Matters</h2>
                 <p>{listed.length} fictional scenarios</p>
               </div>
-              <FolderOpen size={23} />
+              <button className="icon create-icon" aria-label="New fictional matter" onClick={()=>setCreateOpen(true)}><Plus size={21}/></button>
             </div>
             <label className="search">
               <Search size={17} />
               <input
+                ref={searchRef}
                 aria-label="Search matters"
                 placeholder="Search matters"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            <label className="status-filter"><span className="sr-only">Filter matters by status</span><select value={matterStatus} onChange={e=>setMatterStatus(e.target.value)}><option value="all">All statuses</option><option value="blocked">Action required</option><option value="ready">Awaiting review</option><option value="approved">Demo approved</option></select></label>
             <div className="matter-items">
               {listed.map((x) => {
                 const I = moduleIcons[x.module];
@@ -1615,8 +1701,10 @@ function App() {
                 <Empty text="No matching fictional scenarios." />
               )}
             </div>
-          </section>
-          <main id="main" className="main">
+          </section>}
+          <main id="main" className={"main "+(showPortfolio?"portfolio-main":"")}>
+            {showPortfolio ? <Portfolio matters={matters} create={()=>setCreateOpen(true)} open={(id,review)=>{setFilter("All");setMatterStatus("all");setQuery("");switchMatter(id);if(review)setTab("Review & approval");}}/> : <>
+
             <div className="heading">
               <div>
                 <div className="eyebrow">
@@ -1637,6 +1725,9 @@ function App() {
                       ? "Action required"
                       : "Awaiting approval"}
                 </Status>
+                <div className="action-toolbar">
+                <button className="btn" disabled={!undo[m.id]} onClick={restoreEdit}><Undo2 size={16}/> Undo edit</button>
+                <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
                 <Button
                   onClick={() =>
                     download(
@@ -1647,7 +1738,7 @@ function App() {
                   }
                 >
                   <Download size={16} /> Export draft
-                </Button>
+                </Button></div>
               </div>
             </div>
             <div role="status" className={message ? "notice" : "sr-only"}>
@@ -1689,6 +1780,8 @@ function App() {
                       className={tab === v ? "tab active" : "tab"}
                       onClick={() => {
                         setTab(v);
+                        setHighlighted("");
+                        setActiveEvidence("");
                         setMessage("");
                         setDraft("");
                       }}
@@ -1701,7 +1794,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : (
+                      ) : v === "Assist" ? (<Sparkles size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
@@ -1732,6 +1825,7 @@ function App() {
                 </div>
               </>
             )}
+            </>}
             <footer>
               EstatePilot · Research prototype · Not a legally validated
               production application. Session changes are temporary. No
@@ -1740,6 +1834,9 @@ function App() {
           </main>
         </div>
       </div>
+      {inspected && m.evidence.some(e=>e.id===inspected) && <EvidenceInspector evidence={m.evidence.find(e=>e.id===inspected)!} close={()=>setInspected("")} edit={()=>{const id=inspected;setInspected("");setActiveEvidence(id);setTab("Evidence");setShowSources(false);setTimeout(()=>document.getElementById("evidence-"+id)?.scrollIntoView({block:"center",behavior:"instant"}),80);}}/>}
+      {createOpen && <Modal title="New fictional matter" close={()=>setCreateOpen(false)}><p className="hint">Create a blank practice case. Never enter real names or identifying information.</p><div className="fields"><Field label="Fictional matter name" value={createTitle} onChange={setCreateTitle}/><label className="field"><span>Workflow template</span><select value={createType} onChange={e=>setCreateType(e.target.value)}>{fixtures.filter((x,i,a)=>a.findIndex(y=>y.module===x.module&&(x.module!=="LPA"||y.lpaType===x.lpaType))===i).map(x=><option key={x.id} value={x.id}>{labels[x.module]}{x.module==="LPA"?" · "+x.lpaType:""}</option>)}</select></label></div><div className="dialog-actions"><button className="btn" onClick={()=>setCreateOpen(false)}>Cancel</button><button className="btn primary" disabled={!createTitle.trim()} onClick={createMatter}>Create fictional matter</button></div></Modal>}
+      {resetOpen && <Modal title="Reset demonstration?" close={()=>setResetOpen(false)}><p>All current edits, new fictional matters and demo approvals will be discarded. Export any draft you want to keep first.</p><div className="dialog-actions"><button className="btn" onClick={()=>setResetOpen(false)}>Cancel</button><button className="btn danger" onClick={reset}>Reset all fictional data</button></div></Modal>}
     </div>
   );
 }

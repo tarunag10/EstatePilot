@@ -1,0 +1,61 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, AlertCircle, CheckCircle2, CircleDot, FileText, Plus, Search, X, Wallet, Landmark, ShieldCheck, FileSignature, Network, ChevronRight, Layers3, ListChecks } from "lucide-react";
+import type { Matter, Module, Evidence } from "../lib/domain";
+import { money, totals, reconcile, validDate } from "../lib/domain";
+import { portfolio, sortedFindings } from "../lib/workspace";
+export const labels: Record<Module, string> = { Probate:"Probate", LPA:"Lasting powers of attorney", Wills:"Wills", Accounts:"Estate accounts", Trusts:"Trusts" };
+const icons = { Probate:Landmark, LPA:ShieldCheck, Wills:FileSignature, Accounts:Wallet, Trusts:Network };
+export function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    return () => { if (d?.open) d.close(); };
+  }, []);
+  return <dialog className="ep-dialog" aria-label={title} ref={ref} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget) close();}}>
+    <div className="dialog-inner">
+      <div className="dialog-head"><h2>{title}</h2><button className="icon" aria-label="Close dialog" onClick={close}><X size={20}/></button></div>
+      {children}
+    </div>
+  </dialog>;
+}
+export function EvidenceInspector({ evidence, close, edit }: { evidence: Evidence; close:()=>void; edit:()=>void }) {
+  return <Modal title="Evidence inspector" close={close}>
+    <div className="document-sheet"><div className="doc-icon"><FileText size={27}/></div><p className="micro-label">{evidence.kind}</p><h3>{evidence.title || "Untitled record"}</h3><p className="muted">{evidence.date || "Date not recorded"} · {evidence.id}</p><span className={"status "+(evidence.confirmed?"ready":"pending")}>{evidence.confirmed?<CheckCircle2 size={14}/>:<CircleDot size={14}/>} {evidence.confirmed?"Confirmed extract":"Awaiting confirmation"}</span><div className="doc-extract"><p className="micro-label">Fictional source excerpt</p><p>{evidence.excerpt || "No extract recorded."}</p></div></div>
+    <div className="dialog-actions"><button className="btn" onClick={close}>Close</button><button className="btn primary" onClick={edit}>Open evidence record <ArrowRight size={15}/></button></div>
+  </Modal>;
+}
+export function Portfolio({ matters, open, create }: { matters:Matter[]; open:(id:string,review?:boolean)=>void; create:()=>void }) {
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState("all");
+  const rows=portfolio(matters);
+  const counts={blocked: rows.filter(x=>x.blockers>0).length, ready:rows.filter(x=>!x.blockers&&!x.approved).length, approved:rows.filter(x=>x.approved).length};
+  const shown=rows.filter(x=>(filter==="all"||(filter==="blocked"&&x.blockers>0)||(filter==="ready"&&!x.blockers&&!x.approved)||(filter==="approved"&&x.approved))&&[x.matter.title,x.matter.id,labels[x.matter.module]].join(" ").toLowerCase().includes(query.toLowerCase()));
+  return <div className="portfolio">
+    <div className="portfolio-top"><div><p className="micro-label"><Layers3 size={15}/> Private client practice</p><h1>Practice overview</h1><p className="muted">Prioritise outstanding work across your fictional matters.</p></div><button className="btn primary" onClick={create}><Plus size={17}/> New fictional matter</button></div>
+    <div className="portfolio-hero"><div><p className="micro-label">Review queue</p><h2>{rows.reduce((n,x)=>n+x.blockers,0)} outstanding blockers</h2><p>Findings are deterministic checks, not a legal readiness score.</p><button className="btn hero-button" onClick={()=>setFilter("blocked")}>View matters requiring action <ArrowRight size={16}/></button></div><ListChecks size={105} strokeWidth={1.1} aria-hidden="true"/></div>
+    <div className="portfolio-stats">{[["all","All matters",rows.length],["blocked","Action required",counts.blocked],["ready","Awaiting review",counts.ready],["approved","Demo approved",counts.approved]].map(([id,label,n])=><button key={id} className={"portfolio-stat "+(filter===id?"selected":"")} aria-pressed={filter===id} onClick={()=>setFilter(String(id))}><span>{label}</span><strong>{n}</strong></button>)}</div>
+    <section className="panel"><div className="panel-head"><div><h2>Matter register</h2><p>{shown.length} of {rows.length} matters</p></div><label className="search portfolio-search"><Search size={17}/><input aria-label="Search portfolio" placeholder="Search portfolio" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
+    <div className="portfolio-rows">{shown.map(({matter,blockers,issues,approved})=>{const Icon=icons[matter.module]; return <div key={matter.id} className="portfolio-row"><span className="row-icon"><Icon size={20}/></span><div className="portfolio-name"><strong>{matter.title}</strong><p>{matter.id} · {labels[matter.module]}</p></div><span className={"status "+(approved?"ready":blockers?"blocked":"pending")}>{approved?"Demo approved":blockers?blockers+" blockers":"Awaiting review"}</span><div className="portfolio-finding">{issues[0]?.title || "No outstanding checks"}</div><button className="btn" onClick={()=>open(matter.id,blockers>0)}>Open matter <ChevronRight size={15}/></button></div>})}{!shown.length&&<p className="empty">No matters match your filters.</p>}</div></section>
+  </div>;
+}
+export function MatterVisual({matter:m,open}: {matter:Matter;open:()=>void}){
+  if(m.module==="Probate"||m.module==="Trusts"){
+    const t=totals(m), max=Math.max(t.assetPence,t.debtPence,1);
+    return <div className="insight"><div className="insight-title"><span className="row-icon"><Wallet size={19}/></span><div><h3>Recorded financial position</h3><p>Known figures only · no tax or ownership adjustment</p></div><button className="text-link" onClick={open}>View register <ArrowRight size={15}/></button></div><div className="bar-chart">{[["Assets",t.assetPence,"asset"],["Liabilities",t.debtPence,"debt"]].map(([label,value,kind])=><div className="bar-item" key={label}><div><span>{label}</span><b>{money(Number(value))}</b></div><div className="bar-track"><div className={"bar-fill "+kind} style={{width:(Number(value)/max*100)+"%"}}/></div></div>)}</div><p className="hint">{t.unknown ? t.unknown+" unknown amount(s) excluded." : "All recorded inventory amounts populated."}</p></div>;
+  }
+  if(m.module==="LPA"){
+    const conflicts=sortedFindings(m).filter(f=>/^order-|^same-/.test(f.id));
+    return <div className="insight"><div className="insight-title"><span className="row-icon"><ShieldCheck size={20}/></span><div><h3>Signing timeline</h3><p>Recorded dates in expected stage order, not verified chronology.</p></div><button className="text-link" onClick={open}>Review signatures <ArrowRight size={15}/></button></div><div className="signing-timeline">{[["Donor prerequisites",["section 5","continuation"]],["Donor",["donor"]],["Certificate provider",["certificate provider"]],["Attorneys",["attorney","replacement attorney"]],["Applicant",["applicant"]]].map(([label,roles])=>{const signers=m.signers.filter(s=>(roles as string[]).includes(s.role));return <div key={String(label)}><CircleDot size={17}/><strong>{label}</strong><span>{signers.length? [...new Set(signers.map(s=>validDate(s.date)?s.date:"Date missing"))].join(", "):"Not recorded"}</span></div>})}</div>{conflicts.length>0&&<p className="inline-warning"><AlertCircle size={16}/>{conflicts.length} recorded sequence conflict(s) or unconfirmed same-day order.</p>}</div>;
+  }
+  if(m.module==="Wills"){
+    const shares=m.gifts.filter(g=>g.kind==="residue");
+    const sum=shares.reduce((n,g)=>n+(Number.isFinite(g.share)?(g.share??0):0),0);
+    return <div className="insight"><div className="insight-title"><span className="row-icon"><FileSignature size={20}/></span><div><h3>Residue instructions</h3><p>Recorded instructions, not legal entitlement or a drafted will</p></div><button className="text-link" onClick={open}>Review gifts <ArrowRight size={15}/></button></div><div className="bar-chart">{shares.map(g=><div className="bar-item" key={g.id}><div><span>{m.people.find(p=>p.id===g.beneficiary)?.name||"Unlinked beneficiary"}</span><b>{g.share===null?"Not recorded":g.share+"%"}</b></div><div className="bar-track"><div className="bar-fill asset" style={{width:Math.max(0,Math.min(100,g.share??0))+"%"}}/></div></div>)}</div><p className={Math.abs(sum-100)>0.00001?"inline-warning":"hint"}>Recorded total: {sum}%{Math.abs(sum-100)>0.00001?" · Review allocation before drafting.":""}</p></div>;
+  }
+  if(m.module==="Accounts"){
+    const r=reconcile(m);return <div className="insight"><div className="insight-title"><span className="row-icon"><Wallet size={20}/></span><div><h3>Cash reconciliation</h3><p>Recorded book and statement balances</p></div><button className="text-link" onClick={open}>Review ledger <ArrowRight size={15}/></button></div><div className="cash-grid">{[["Book balance",r.balance],["Statement balance",m.statementPence],["Difference",r.difference]].map(([label,value])=><div key={label}><span>{label}</span><strong>{money(Number(value))}</strong></div>)}</div></div>;
+  }
+  return null;
+}

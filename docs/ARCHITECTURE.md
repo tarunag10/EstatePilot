@@ -7,7 +7,9 @@
 - `lib/domain.ts`: pure deterministic rules, integer-pence arithmetic, evidence links, revisions and approval gate. No side effects or network.
 - `lib/assistant.ts`: offline exact-source preview; optional local-only CLI OpenAI-compatible adapter with timeout, HTTPS or loopback, no redirects, JSON structural checks and exact quote checks. Never invokes actions or edits matter state.
 - `app/page.tsx`: single responsive workspace with in-memory state; local download only, no storage on server. Browser reset or refresh discards changes.
-- Tests: Node test runner, Playwright + axe planned browser fixtures, static build. Tests verify prototype behavior not statutory compliance.
+- `app/workbench.tsx`: practice dashboard, evidence inspector (native dialog), financial/signing/residue visualisations.
+- `lib/workspace.ts`: derived portfolio counts, typed finding routing, blank templates, monotonic undo and plain-text review brief.
+- Tests: Node test runner, Playwright + axe browser fixtures, static build. Tests verify prototype behavior not statutory compliance.
 
 Data flow: fictional fixture → editable matter records → pure checks → findings (evidence IDs / official sources) → manual review note → revision-scoped simulated approval → draft export. Assistant reads confirmed excerpt(s) and returns proposed text separately. It cannot perform approvals, modify state or submit anything.
 

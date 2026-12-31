@@ -1,8 +1,8 @@
 # Three-minute demonstration script
 
-**0:00–0:20 — Set the scene.** “EstatePilot is a private-client research prototype. It shows how a solicitor can turn a matter file into a structured review pack, not how AI can make legal decisions. Everything here is fictional.”
+**0:00–0:20 — Set the scene.** “EstatePilot is a private-client research prototype. It shows how a solicitor can turn a matter file into a structured review pack, not how AI can make legal decisions. Everything here is fictional.” Open Practice overview and filter matters requiring action; open Mabel Rowan.
 
-**0:20–1:00 — Probate.** Open Mabel Rowan: outstanding property valuation, ownership and IHT route. Open Inventory, show the date and evidence fields, generate a draft request to the fictional surveyor. Explain unknown values are not zero; displayed net is not the probate or tax value. Open findings and follow official source and evidence links. Approval is disabled while blockers remain.
+**0:20–1:00 — Probate.** Open Mabel Rowan: outstanding property valuation, ownership and IHT route. Open Inventory, show the date and evidence fields, generate a draft request to the fictional surveyor. Explain unknown values are not zero; displayed net is not the probate or tax value. Open findings, jump directly to an inventory record, inspect an exact fictional evidence extract and export a review brief. Approval is disabled while blockers remain.
 
 **1:00–1:40 — LPA.** Open Iris Fen LP1F, Signing checks. Show donor date after certificate provider date, missing witness and unconfirmed section. Open Review and show deterministic conflict. Explain same-day ambiguity and professional judgement; not a validity opinion. Point out clean LP1H comparison.
 
