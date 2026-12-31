@@ -13,6 +13,7 @@ import {
   exportMatter,
   ledgerCsv,
   draftLetter,
+  sumPence,
 } from "../lib/domain.ts";
 import {
   validateSuggestions,
@@ -330,4 +331,23 @@ test("an asset valuation cannot rely on a wrong evidence type or missing title",
 test("repeated approval is rejected",()=>{
   const m=approve(get("EP-001"),"Reviewer","Synthetic rationale","2026-12-01");
   assert.throws(()=>approve(m,"Reviewer","Repeat","2026-12-01"),/Resolve blockers/);
+});
+test("subtotals stay exact and unknown values never become zero",()=>{
+  assert.equal(sumPence(5000000, 0), 5000000);
+  assert.equal(sumPence(0, 0), 0);
+  assert.equal(sumPence(100, null), null);
+  assert.equal(sumPence(100, undefined), null);
+  assert.equal(sumPence(-1, 2), null);
+  assert.equal(sumPence(Number.MAX_SAFE_INTEGER, 1), null);
+  assert.equal(sumPence(300000000000, 300000000000), 600000000000);
+});
+test("revise keeps identity, module, revision and review history fixed",()=>{
+  const approvedMatter=approve(get("EP-001"),"Reviewer","Synthetic rationale","2026-12-01");
+  const next=revise(approvedMatter,{id:"EP-999",module:"Wills",revision:99,reviews:[],notes:"Changed"});
+  assert.equal(next.id,"EP-001");
+  assert.equal(next.module,"Probate");
+  assert.equal(next.revision,approvedMatter.revision+1);
+  assert.equal(next.reviews.length,1);
+  assert.equal(next.notes,"Changed");
+  assert.equal(approved(next),false);
 });

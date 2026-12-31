@@ -65,6 +65,7 @@ import {
   sources,
   validDate,
   confirmedEvidence,
+  sumPence,
 } from "../lib/domain";
 const moduleIcons = {
   Probate: Landmark,
@@ -114,6 +115,7 @@ function Field({
   options?: string[];
   readOnly?: boolean;
 }) {
+  const limit = type === "textarea" ? 20000 : 600;
   return (
     <label className="field">
       <span>{label}</span>
@@ -131,6 +133,7 @@ function Field({
           onChange={(e) => onChange?.(e.target.value)}
           readOnly={readOnly}
           rows={3}
+          maxLength={limit}
         />
       ) : (
         <input
@@ -139,6 +142,7 @@ function Field({
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           readOnly={readOnly}
+          maxLength={type === "date" ? undefined : limit}
         />
       )}{" "}
       {type === "date" && typeof value === "string" && validDate(value) && (
@@ -166,21 +170,28 @@ function Amount({
   const [input, setInput] = useState(
     pence === null ? "" : (pence / 100).toFixed(2),
   );
+  const [touched, setTouched] = useState(false);
   const valid = input === "" || parsePence(input) !== null;
+  // Allow an in-progress "100." while typing without flagging it as an error.
+  const typing = /^\d{0,10}(\.\d{0,2})?$/.test(input);
+  const showError = !valid && (touched || !typing);
   return (
     <label className="field">
       <span>{label}</span>
       <input
         inputMode="decimal"
         value={input}
-        aria-invalid={!valid}
+        aria-invalid={showError}
+        maxLength={14}
+        onBlur={() => setTouched(true)}
         onChange={(e) => {
-          setInput(e.target.value);
-          onChange(parsePence(e.target.value));
+          const next = e.target.value;
+          setInput(next);
+          onChange(parsePence(next));
         }}
         placeholder="Unknown"
       />
-      {!valid && (
+      {showError && (
         <small className="error">
           Use a non-negative amount, up to two decimal places.
         </small>
@@ -1269,10 +1280,12 @@ function App() {
           <div>
             <span>Residue allocation</span>
             <b>
-              {m.gifts
-                .filter((g) => g.kind === "residue")
-                .reduce((n, g) => n + (g.share ?? 0), 0)}
-              %
+              {(() => {
+                const shares = m.gifts.filter((g) => g.kind === "residue");
+                if (!shares.length || shares.some((g) => g.share === null || !Number.isFinite(g.share)))
+                  return "Incomplete";
+                return Math.round(shares.reduce((n, g) => n + (g.share ?? 0), 0) * 100) / 100 + "%";
+              })()}
             </b>
           </div>
         </div>
@@ -1324,10 +1337,11 @@ function App() {
                   <Field
                     label="Share %"
                     type="number"
-                    value={g.share ?? ""}
-                    onChange={(v) =>
-                      change({ share: v === "" ? null : Number(v) })
-                    }
+                    value={Number.isFinite(g.share) ? (g.share ?? "") : ""}
+                    onChange={(v) => {
+                      const parsed = v === "" ? null : Number(v);
+                      change({ share: parsed !== null && Number.isFinite(parsed) ? parsed : null });
+                    }}
                   />
                 )}
               </div>
@@ -1368,11 +1382,11 @@ function App() {
         <div className="summary-strip">
           <div>
             <span>Realisation & receipts</span>
-            <b>{money(r.realisations===null||r.receipts===null?null:r.realisations+r.receipts)}</b>
+            <b>{money(sumPence(r.realisations, r.receipts))}</b>
           </div>
           <div>
             <span>Expenses & distributions</span>
-            <b>{money(r.expenses===null||r.distributions===null?null:r.expenses+r.distributions)}</b>
+            <b>{money(sumPence(r.expenses, r.distributions))}</b>
           </div>
           <div>
             <span>Book balance</span>
