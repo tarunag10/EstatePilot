@@ -14,6 +14,12 @@ import {
   ledgerCsv,
   draftLetter,
   sumPence,
+  reopen,
+  historyCsv,
+  assetsCsv,
+  evidenceCsv,
+  reviewsCsv,
+  chaserLetters,
 } from "../lib/domain.ts";
 import {
   validateSuggestions,
@@ -340,6 +346,102 @@ test("subtotals stay exact and unknown values never become zero",()=>{
   assert.equal(sumPence(-1, 2), null);
   assert.equal(sumPence(Number.MAX_SAFE_INTEGER, 1), null);
   assert.equal(sumPence(300000000000, 300000000000), 600000000000);
+});
+test("revision history records changes, approval and guarded reopen",()=>{
+  const edited=revise(get("EP-001"),{notes:"Changed note"},"2026-12-31T10:00:00Z");
+  assert.equal(edited.history.length,1);
+  assert.equal(edited.history[0].kind,"edit");
+  assert.ok(edited.history[0].changes.some(c=>c.field==="Matter notes"&&c.after==="Changed note"));
+  const forged=revise(edited,{id:"EP-999",history:[]} as never);
+  assert.equal(forged.id,"EP-001");
+  assert.equal(forged.history.length,2);
+  const approvedMatter=approve(forged,"Demo","Reviewed","2026-12-31T11:00:00Z");
+  assert.equal(approvedMatter.history.at(-1)?.kind,"approval");
+  const reopened=reopen(approvedMatter,"Demo","New valuation received","2026-12-31T12:00:00Z");
+  assert.equal(reopened.revision,approvedMatter.revision+1);
+  assert.equal(approved(reopened),false);
+  assert.equal(reopened.history.at(-1)?.kind,"reopen");
+  assert.match(reopened.history.at(-1)!.summary,/New valuation received/);
+  assert.throws(()=>reopen(edited,"Demo","Not approved","2026-12-31T12:00:00Z"));
+});
+test("probate grant routes, ownership share, valuation history, plan and key dates",()=>{
+  const m=get("EP-001");
+  m.grantRoute="not confirmed";
+  assert.ok(findings(m).some(f=>f.id==="grant-route"));
+  m.grantRoute="letters of administration with will annexed";
+  assert.ok(findings(m).some(f=>f.id==="grant-variant"&&f.level==="review"));
+  m.grantRoute="probate of will";
+  m.assets[0].ownership="tenants in common";
+  assert.ok(findings(m).some(f=>f.id==="share-bank-a"));
+  m.assets[0].sharePct=50;
+  assert.ok(!findings(m).some(f=>f.id==="share-bank-a"));
+  m.assets[0].history.push({id:"vh",date:"2026-01-01",pence:9000000,note:"Earlier estimate"});
+  assert.ok(!findings(m).some(f=>f.id==="valhist-vh"));
+  m.assets[0].history[0].pence=null;
+  assert.ok(findings(m).some(f=>f.id==="valhist-vh"));
+  m.administrationStage="Grant recorded";
+  assert.ok(findings(m).some(f=>f.id==="grant-date"));
+  m.deadlines.push({id:"dd",title:"",dueDate:"2026-01-01",done:false,note:""});
+  assert.ok(findings(m).some(f=>f.id==="deadline-dd"));
+  m.distributions.push({id:"ds",beneficiary:"",entitlement:"",status:"planned",note:""});
+  assert.ok(findings(m).some(f=>f.id==="dist-ds"));
+});
+test("LPA form version, appointment method, continuations, multiple applicants and LP3 log",()=>{
+  const a=get("EP-007"); a.formVersion="";
+  assert.ok(findings(a).some(f=>f.id==="form-version"));
+  const b=get("EP-007"); b.appointmentMethod="not recorded";
+  assert.ok(findings(b).some(f=>f.id==="appointment-method"));
+  const c=get("EP-007"); c.continuationSheets=1;
+  assert.ok(findings(c).some(f=>f.id==="continuation-sheets"));
+  const d=get("EP-007");
+  d.signers.push({...d.signers.find(s=>s.role==="applicant")!,id:"reg2",name:"Lea Fen"});
+  assert.ok(!findings(d).some(f=>f.id==="role-applicant"));
+  d.signers.find(s=>s.id==="reg2")!.date="2026-11-01";
+  assert.ok(findings(d).some(f=>f.id==="order-a-reg2"));
+  const e=get("EP-007");
+  e.lp3Log.push({id:"lp",recipient:"",date:"",method:"",note:""});
+  assert.ok(findings(e).some(f=>f.id==="lp3-log-lp"&&f.level==="review"));
+});
+test("accounts income, tax, reserve and balance history",()=>{
+  const m=get("EP-006");
+  m.ledger.push({id:"inc",description:"Interest",kind:"income",pence:1000,date:"2026-11-21",evidence:"ledger",account:"Fictional estate account",beneficiary:""});
+  m.ledger.push({id:"tax",description:"Tax",kind:"tax",pence:500,date:"2026-11-22",evidence:"ledger",account:"",beneficiary:""});
+  m.statementPence=1000500;
+  assert.equal(reconcile(m).difference,0);
+  assert.equal(reconcile(m).income,1000);
+  assert.equal(reconcile(m).tax,500);
+  m.reservePence=2000000;
+  assert.ok(findings(m).some(f=>f.id==="reserve-exceeds"));
+  m.reservePence=100000;
+  m.balanceHistory.push({id:"bad",date:"",balancePence:null,note:""});
+  assert.ok(findings(m).some(f=>f.id==="balhist-bad"));
+});
+test("trust registration status and trustee event checks",()=>{
+  const m=get("EP-008");
+  assert.ok(findings(m).some(f=>f.id==="trs-status"));
+  m.trsStatus="registered";
+  assert.ok(findings(m).some(f=>f.id==="trs-ref"));
+  m.trsRef="TRS-123";
+  assert.ok(!findings(m).some(f=>f.id.startsWith("trs-")));
+  m.trsStatus="update required";
+  assert.ok(findings(m).some(f=>f.id==="trs-update"));
+  m.trusteeEvents.push({id:"bad",name:"",event:"retired",date:"",note:""});
+  assert.ok(findings(m).some(f=>f.id==="trustee-event-bad"));
+});
+test("chaser letters and CSV exports preserve exact money and escaping",()=>{
+  const m=get("EP-003");
+  const letters=chaserLetters(m);
+  assert.match(letters,/Family property/);
+  assert.match(letters,/DRAFT \| FICTIONAL/);
+  assert.ok(!letters.includes("Northbridge Bank"));
+  const clean=get("EP-001");
+  assert.equal(chaserLetters(clean),"");
+  assert.match(assetsCsv(clean),/^Description,Holder/);
+  assert.match(assetsCsv(clean),/"Savings account"/);
+  assert.match(evidenceCsv(clean),/Death certificate/);
+  assert.match(reviewsCsv(clean),/Reviewer,Date,Revision/);
+  assert.match(historyCsv(revise(clean,{notes:"Changed"})),/Matter notes/);
+  assert.match(ledgerCsv(clean),/Account,Beneficiary/);
 });
 test("revise keeps identity, module, revision and review history fixed",()=>{
   const approvedMatter=approve(get("EP-001"),"Reviewer","Synthetic rationale","2026-12-01");

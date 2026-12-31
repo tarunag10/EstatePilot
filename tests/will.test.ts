@@ -40,6 +40,20 @@ test("real DOCX is a valid Office Open XML package and contains the same content
     assert.ok(execFileSync("unzip",["-p",file,"[Content_Types].xml".replace("[","\\[").replace("]","\\]")],{encoding:"utf8"}).includes("wordprocessingml.document.main+xml"));
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+test("trust gifts, conditions and substitutes appear in the draft; execution conflict is flagged",()=>{
+  const m=will();
+  m.gifts.push({id:"g4",beneficiary:"b1",kind:"trust",instruction:"my share portfolio",share:null,condition:"held for the grandchildren",substitute:"the other child"});
+  m.willInstructions.executionDate="2026-12-01";
+  m.willInstructions.witness1="Luca Lake";
+  m.willInstructions.witness2="Ava Lake";
+  const html=exportWillHtml(m);
+  assert.ok(html.includes("on trust subject to: held for the grandchildren"));
+  assert.ok(html.includes("If this gift fails, it is replaced by: the other child"));
+  assert.ok(findings(m).some(f=>f.id==="will-execution-witness"));
+  m.willInstructions.witness1="Friend One";
+  m.willInstructions.witness2="Friend Two";
+  assert.ok(!findings(m).some(f=>f.id==="will-execution"));
+});
 test("will instructions reopen review and beneficiary witness conflict is flagged",()=>{
   const m=will();m.checks=m.checks.map(c=>({...c,done:true}));
   const next=revise(m,{willInstructions:{...m.willInstructions,fallback:"Changed instructions"}});
