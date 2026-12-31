@@ -67,3 +67,11 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 ## Licence
 
 [EstatePilot Source-Available Evaluation Licence](LICENSE). The original code is available to view and run locally for evaluation and recruitment assessment; no general commercial reuse or redistribution grant. This is a bespoke source-available licence, not an OSI-approved open-source licence. Public visibility does not technically prevent reading, copying or forking, and GitHub's terms and applicable law still apply. Third-party dependencies retain their own terms.
+
+## v0.2 practice workspace
+
+[Open the fictional demonstration](https://estatepilot-pearl.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Ctrl/Cmd+K focuses matter search when the register is visible.
+
+Matter screens now provide prioritised clickable findings, a revision-aware readiness panel, exact-source evidence inspector, recorded financial / signing / residue / reconciliation summaries, text review briefs, one-change undo and a confirmed reset. Evidence or financial record changes can reopen dependent review checkpoints. Undo creates a new revision and cannot restore approval. The public demo remains session-only and must contain fictional information; no authentication, durable case storage, OCR, or external AI was added.
+
+See [v0.2 product audit and design decisions](docs/PRODUCT-UPGRADE.md).

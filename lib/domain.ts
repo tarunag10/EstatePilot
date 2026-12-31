@@ -450,7 +450,7 @@ export function findings(m: Matter): Finding[] {
         "Verify the signature register.",
         "lpa",
       );
-    for (const s of [donor, cp].filter((s): s is Signer => !!s))
+    for (const s of m.signers.filter(s => ["donor", "certificate provider", "attorney", "replacement attorney"].includes(s.role)))
       if (
         !m.people.some(
           (p) => norm(p.name) === norm(s.name) && norm(p.role) === s.role,
@@ -584,6 +584,10 @@ export function findings(m: Matter): Finding[] {
       before(cp, s, "Certificate provider before attorney");
       before(s, app, "Attorney before registration applicant");
     }
+    if (["p1", "p5", "p9", "p12"].some(id => !m.pages.some(p => p.id === id)))
+      add("page-register", "Section checklist incomplete", "Restore all four prototype section groups before review.", "lpa");
+    if (duplicate(m.pages.map(p => p.id)))
+      add("page-duplicate", "Duplicate section checklist record", "Review the section register.", "lpa");
     for (const p of m.pages)
       if (!p.done || !confirmed(p.evidence))
         add("page-" + p.id, "Page or field not confirmed", p.label, "lpa", [
@@ -760,7 +764,37 @@ export function approved(m: Matter) {
   );
 }
 export function revise(m: Matter, patch: Partial<Matter>): Matter {
-  return { ...m, ...patch, revision: m.revision + 1, reviews: m.reviews };
+  const next = { ...m, ...patch, revision: m.revision + 1, reviews: m.reviews };
+  // Evidence changes supersede earlier check confirmations linked to that record.
+  // Confirming a replacement extract is not equivalent to reperforming the checkpoint.
+  if (patch.evidence) {
+    const changed = new Set(m.evidence.filter(old => {
+      const current = next.evidence.find(e => e.id === old.id);
+      return !current || !current.confirmed ||
+        old.title !== current.title || old.kind !== current.kind ||
+        old.date !== current.date || old.excerpt !== current.excerpt;
+    }).map(e => e.id));
+    next.checks = next.checks.map(c => changed.has(c.evidence) ? {...c, done:false} : c);
+    next.pages = next.pages.map(c => changed.has(c.evidence) ? {...c, done:false} : c);
+  }
+  if (m.module === "Probate" && (patch.assets || patch.evidence || patch.deathDate !== undefined || patch.probateRoute !== undefined)) {
+    // The prototype cannot decide legal or tax treatment. Require the practitioner to re-enter the decision.
+    next.taxRoute = "unreviewed";
+    next.checks = next.checks.map(c => c.id === "tax-context" ? {...c, done:false} : c);
+  }
+  if (m.module === "LPA") {
+    if (patch.signers || patch.people || patch.evidence || (patch.lpaType && patch.lpaType !== m.lpaType))
+      next.sameDayConfirmed = false;
+    if (patch.signers || patch.people) {
+      next.checks = next.checks.map(c => ["eligibility","same-original"].includes(c.id) ? {...c,done:false} : c);
+      next.pages = next.pages.map(c => c.id === "p9" ? {...c,done:false} : c);
+    }
+    if (patch.lpaType && patch.lpaType !== m.lpaType) {
+      next.pages = next.pages.map(p => ({...p, done: false}));
+      next.checks = next.checks.map(c => ({...c, done: false}));
+    }
+  }
+  return next;
 }
 export function approve(
   m: Matter,

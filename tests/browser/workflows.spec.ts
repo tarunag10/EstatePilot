@@ -107,3 +107,85 @@ test("review viewport and actual rendered navigation", async ({
     ),
   ).toBe(true);
 });
+
+test("practice portfolio filters, new fictional matter, and direct blocker navigation", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button",{name:"Practice overview"}).click();
+  await expect(page.getByRole("heading",{name:"Practice overview"})).toBeVisible();
+  await page.getByRole("button",{name:"View matters requiring action"}).click();
+  await expect(page.locator(".portfolio-row").filter({hasText:"Mabel Rowan estate"})).toBeVisible();
+  await expect(page.locator(".portfolio-row").filter({hasText:"Eleanor Vale estate"})).toHaveCount(0);
+  await page.locator(".portfolio-row").filter({hasText:"Mabel Rowan estate"}).getByRole("button",{name:"Open matter"}).click();
+  await expect(page.getByRole("heading",{name:"Readiness findings"})).toBeVisible();
+  await page.locator(".finding").filter({hasText:"Missing or invalid valuation"}).getByRole("button",{name:"Open inventory"}).click();
+  await expect(page.getByRole("heading",{name:"Assets & liabilities"})).toBeVisible();
+  await page.getByRole("button",{name:"New fictional matter"}).click();
+  await page.getByLabel("Fictional matter name").fill("Practice example");
+  await page.getByRole("button",{name:"Create fictional matter"}).click();
+  await expect(page.getByRole("heading",{name:"Practice example"})).toBeVisible();
+  await expect(page.getByText("New fictional matter created.")).toBeVisible();
+});
+test("evidence inspector opens source record, responds to escape, and review brief exports",async ({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Assist",exact:true}).click();
+  await page.locator(".evidence-link").first().click();
+  await expect(page.getByRole("dialog",{name:"Evidence inspector"})).toBeVisible();
+  await expect(page.getByText("Fictional source excerpt")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".evidence-link").first().click();
+  await page.getByRole("button",{name:"Open evidence record"}).click();
+  await expect(page.getByRole("heading",{name:"Evidence register"})).toBeVisible();
+  await expect(page.locator(".highlight-record")).toBeVisible();
+  const pending=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Review brief"}).click();
+  expect((await pending).suggestedFilename()).toBe("EP-003-review-brief.txt");
+});
+test("undo and reset confirmation preserve clear control",async ({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Matter notes (fictional only)").fill("Synthetic change");
+  await page.getByRole("button",{name:"Undo edit"}).click();
+  await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue("");
+  await page.getByLabel("Matter notes (fictional only)").fill("Keep note");
+  await page.getByRole("button",{name:"Reset synthetic data"}).click();
+  await page.getByRole("button",{name:"Cancel"}).click();
+  await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue("Keep note");
+  await page.getByRole("button",{name:"Reset synthetic data"}).click();
+  await page.getByRole("button",{name:"Reset all fictional data"}).click();
+  await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue("");
+});
+test("portfolio and evidence dialog accessibility scan", async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Practice overview"}).click();
+  const scan=()=>new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+  expect((await scan()).violations).toEqual([]);
+  await page.getByRole("button",{name:"New fictional matter"}).click();
+  expect((await scan()).violations).toEqual([]);
+});
+
+test("all five module visualisations fit mobile and desktop",async({page})=>{
+  const samples=[["Mabel Rowan estate","Recorded financial position"],["Iris Fen · LP1F","Signing timeline"],["Nora Lake · will instructions","Residue instructions"],["Vale estate · accounts","Cash reconciliation"],["Rowan family trust","Recorded financial position"]];
+  for(const size of [{width:1440,height:900},{width:390,height:844}]){
+    await page.setViewportSize(size);
+    await page.goto("/");
+    for(const [name,heading] of samples){
+      await page.getByRole("button",{name:new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))}).first().click();
+      await expect(page.getByRole("heading",{name:heading})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+  }
+});
+test("LPA signing and review, evidence register and ledger meet selected automated axe checks",async({page})=>{
+  await page.goto("/");
+  const scan=async()=>{const report=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();expect(report.violations).toEqual([])};
+  await page.getByRole("button",{name:/Iris Fen · LP1F/}).click();
+  await page.getByRole("button",{name:"Signing checks"}).click();
+  await scan();
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await scan();
+  await page.getByRole("button",{name:"Evidence",exact:true}).click();
+  await scan();
+  await page.getByRole("button",{name:/Vale estate · accounts/}).click();
+  await page.getByRole("button",{name:"Ledger",exact:true}).click();
+  await scan();
+});

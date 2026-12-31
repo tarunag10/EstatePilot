@@ -244,3 +244,33 @@ test("configured adapter accepts exact evidence with mock transport; no live pro
   assert.ok(requested);
   assert.equal(result[0].citations[0].id, "bank");
 });
+
+test("signing confirmation is invalidated by evidence, person or signature changes", () => {
+  const m = get("EP-007");
+  m.sameDayConfirmed = true;
+  assert.equal(revise(m, {notes:"Unrelated note"}).sameDayConfirmed, true);
+  for (const patch of [{signers:m.signers}, {people:m.people}, {evidence:m.evidence}])
+    assert.equal(revise(m, patch).sameDayConfirmed, false);
+  const changed = revise(m, {lpaType:"LP1F"});
+  assert.equal(changed.sameDayConfirmed, false);
+  assert.ok(changed.pages.every(p => !p.done));
+  assert.ok(changed.checks.every(c => !c.done));
+});
+test("orphan attorney signatures and missing section groups are detected", () => {
+  const m=get("EP-007");
+  m.signers.push({...m.signers.find(s=>s.role==="attorney")!, id:"extra", name:"Unrecorded attorney"});
+  m.pages=m.pages.filter(p=>p.id!=="p9");
+  const issues=findings(m).map(f=>f.id);
+  assert.ok(issues.includes("party-extra"));
+  assert.ok(issues.includes("page-register"));
+});
+test("source replacement invalidates earlier linked checkpoint; probate inputs require tax re-review",()=>{
+  const m=get("EP-001");
+  const evidence=m.evidence.map(e=>e.id==="review"?{...e,excerpt:"New fictional extract",confirmed:false}:e);
+  const changed=revise(m,{evidence});
+  assert.equal(changed.taxRoute,"unreviewed");
+  assert.ok(changed.checks.filter(c=>c.evidence==="review").every(c=>!c.done));
+  const reconfirmed=revise(changed,{evidence:changed.evidence.map(e=>({...e,confirmed:true}))});
+  assert.ok(reconfirmed.checks.filter(c=>c.evidence==="review").every(c=>!c.done));
+  assert.equal(revise(m,{assets:m.assets}).taxRoute,"unreviewed");
+});
