@@ -157,7 +157,29 @@ test("undo and reset confirmation preserve clear control",async ({page})=>{
   await page.getByRole("button",{name:"Reset all fictional data"}).click();
   await expect(page.getByLabel("Matter notes (fictional only)")).toHaveValue("");
 });
-test("portfolio and evidence dialog accessibility scan", async({page})=>{
+test("fictional work persists in this browser, undo is multi-step, and reset clears storage", async ({page}) => {
+  await page.goto("/");
+  const notes = page.getByLabel("Matter notes (fictional only)");
+  await notes.fill("First synthetic note");
+  await notes.fill("Second synthetic note");
+  await expect(page.locator(".undo-count")).toHaveText("2");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(notes).toHaveValue("First synthetic note");
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await expect(notes).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Undo edit" })).toBeDisabled();
+  await notes.fill("Persisted synthetic note");
+  await page.reload();
+  await expect(notes).toHaveValue("Persisted synthetic note");
+  await expect(page.getByRole("button", { name: "Undo edit" })).toBeDisabled();
+  await page.getByRole("button", { name: "Reset synthetic data" }).click();
+  await page.getByRole("button", { name: "Reset all fictional data" }).click();
+  await expect(notes).toHaveValue("");
+  await page.reload();
+  await expect(notes).toHaveValue("");
+});
+test("portfolio and evidence dialog accessibility scan",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:"Practice overview"}).click();
   const scan=()=>new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
