@@ -1,11 +1,11 @@
-import { findings, draftLetter, type Matter } from "./domain.ts";
+import { findings, draftLetter, confirmedEvidence, type Matter } from "./domain.ts";
 export type Suggestion = {
   kind: "extraction" | "summary" | "next_action" | "correspondence";
   text: string;
   citations: { id: string; quote: string }[];
 };
 export const offlineAssist = (m: Matter): Suggestion[] => {
-  const usable = m.evidence.filter((e) => e.confirmed && e.excerpt.trim());
+  const usable = m.evidence.filter((e) => confirmedEvidence(e));
   return [
     ...usable.map((e) => ({
       kind: "extraction" as const,
@@ -63,7 +63,7 @@ export function validateSuggestions(raw: unknown, m: Matter): Suggestion[] {
         typeof c?.quote !== "string" ||
         !c.quote.trim() ||
         !m.evidence.some(
-          (e) => e.id === c.id && e.confirmed && e.excerpt.includes(c.quote),
+          (e) => e.id === c.id && confirmedEvidence(e) && e.excerpt.includes(c.quote),
         )
       )
         throw Error("Unsupported citation");
@@ -98,7 +98,7 @@ export async function providerAssist(
   if (!config.model || !config.apiKey)
     throw Error("Provider model and API key required.");
   const evidence = m.evidence
-    .filter((e) => e.confirmed)
+    .filter(confirmedEvidence)
     .map((e) => ({ id: e.id, excerpt: e.excerpt }));
   const response = await fetch(
     url.href.replace(/\/$/, "") + "/chat/completions",

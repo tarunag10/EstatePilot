@@ -274,3 +274,60 @@ test("source replacement invalidates earlier linked checkpoint; probate inputs r
   assert.ok(reconfirmed.checks.filter(c=>c.evidence==="review").every(c=>!c.done));
   assert.equal(revise(m,{assets:m.assets}).taxRoute,"unreviewed");
 });
+
+test("unknown balances and transactions cannot yield a false reconciled balance", () => {
+  const m = get("EP-006");
+  m.statementPence = 1000000;
+  assert.equal(reconcile(m).difference, 0);
+  m.ledger[0].pence = null;
+  assert.equal(reconcile(m).realisations, null);
+  assert.equal(reconcile(m).balance, null);
+  assert.equal(reconcile(m).difference, null);
+  assert.ok(findings(m).some(f=>f.id==="reconcile-incomplete"));
+  assert.match(ledgerCsv(m), /"realisation","2026-11-15","","ledger"/);
+  m.ledger[0].pence = 0;
+  assert.equal(reconcile(m).realisations, 0);
+  assert.notEqual(reconcile(m).balance, null);
+  m.openingPence = null;
+  assert.equal(reconcile(m).balance, null);
+});
+test("conflicting LPA witnesses and provider identities prevent approval",()=>{
+  const m=get("EP-007");
+  m.signers.find(s=>s.role==="attorney")!.witness="Iris Fen";
+  m.signers.find(s=>s.role==="section 5")!.witness="Lea Fen";
+  m.people.find(p=>p.role==="Certificate provider")!.name="Lea Fen";
+  const actual=findings(m);
+  assert.ok(actual.some(f=>f.id==="attorney-witness-a"));
+  assert.ok(actual.some(f=>f.id.startsWith("donor-witness-") && f.detail.includes("section 5")));
+  assert.ok(actual.some(f=>f.id.startsWith("cp-conflict-")));
+});
+test("same-day LP3 notification must be explicitly confirmed",()=>{
+  const m=get("EP-007");
+  m.notification="notified";
+  m.notificationDate=m.signers.find(s=>s.role==="applicant")!.date;
+  m.notificationEvidence="pack";
+  assert.ok(findings(m).some(f=>f.id==="notification-same-day"));
+  m.notificationOrderConfirmed=true;
+  assert.ok(!findings(m).some(f=>f.id==="notification-same-day"));
+  assert.equal(revise(m,{notificationDate:"2026-11-06"}).notificationOrderConfirmed,false);
+});
+test("checkpoints require an unchanged evidence link; non-beneficiaries cannot receive recorded gift",()=>{
+  const probate=get("EP-001");
+  const checks=probate.checks.map((c,i)=>i===0?{...c,evidence:"bank",done:true}:c);
+  assert.equal(revise(probate,{checks}).checks[0].done,false);
+  const will=get("EP-005");
+  will.people.find(p=>p.id===will.gifts[0].beneficiary)!.role="Executor";
+  assert.ok(findings(will).some(f=>f.id==="gift-"+will.gifts[0].id));
+});
+test("an asset valuation cannot rely on a wrong evidence type or missing title",()=>{
+  const m=get("EP-001");
+  m.evidence.find(e=>e.id==="bank")!.kind="Will";
+  assert.ok(findings(m).some(f=>f.id==="ev-bank-a"));
+  m.evidence.find(e=>e.id==="bank")!.kind="Statement";
+  m.evidence.find(e=>e.id==="bank")!.title="";
+  assert.ok(findings(m).some(f=>f.id==="ev-bank-a"));
+});
+test("repeated approval is rejected",()=>{
+  const m=approve(get("EP-001"),"Reviewer","Synthetic rationale","2026-12-01");
+  assert.throws(()=>approve(m,"Reviewer","Repeat","2026-12-01"),/Resolve blockers/);
+});

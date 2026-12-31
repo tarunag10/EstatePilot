@@ -61,6 +61,7 @@ function base(
     notification: "unreviewed",
     notificationDate: "",
     notificationEvidence: "",
+    notificationOrderConfirmed: false,
     registration: "not submitted",
     registrationRef: "",
     checks: [],

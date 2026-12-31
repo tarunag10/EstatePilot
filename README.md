@@ -5,6 +5,8 @@ Created by Tarun Agarwal / CodeCounsel for practitioner discovery, product demon
 
 EstatePilot converts fictional client files into a structured workspace, links records to evidence, surfaces objectively detectable gaps and reserves decisions for a human practitioner. It does not replace practice management software or give legal advice.
 
+**[Live fictional demo](https://estatepilot-app.vercel.app/)** · [Recruiter / practitioner workflow alignment](docs/RECRUITER-VALIDATION.md)
+
 ## Run the demonstration
 
 Requires Node.js 24 and npm.
@@ -20,13 +22,15 @@ Open http://localhost:3000. The opening matter is an estate with a missing prope
 
 The v0.3 document-first workspace uses a neutral split-pane layout, semantic matter register, compact review summaries, and consistent native-feeling controls. See [design refinement](docs/DESIGN-REFINEMENT.md) for the Apple HIG-informed decisions, scope and verification.
 
+The v0.4 review adds a printable HTML report for every module, stricter evidence and signing checks, and explicit unknown cash balances. See [recruiter validation](docs/RECRUITER-VALIDATION.md).
+
 ## Demonstration scope
 
 | Workflow | Demonstrated |
 | --- | --- |
 | Probate readiness | Testate/intestate scenarios; people, death certificate/will register, editable asset and liability inventory, ownership and date/evidence flags, practitioner IHT route record, draft valuation letters, review gates and history |
 | LPA preflight | LP1F and LP1H; people and signers, date sequencing, same-day ambiguity, witness conflicts, manually confirmed section/page checklist, notification/registration tracking, human approval |
-| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; JSON instructions export, no will drafting |
+| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; JSON and printable draft instructions export, no operative will drafting |
 | Estate accounts | Exact integer-pence ledger with cash reconciliation and CSV draft export |
 | Trusts | Basic people and asset register with dated evidence and administrative checkpoints |
 | Assistance | Offline exact-extract and proposed-action preview; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
@@ -74,7 +78,7 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 
 ## v0.2 practice workspace
 
-[Open the fictional demonstration](https://estatepilot-pearl.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Ctrl/Cmd+K focuses matter search when the register is visible.
+[Open the fictional demonstration](https://estatepilot-app.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Ctrl/Cmd+K focuses matter search when the register is visible.
 
 Matter screens now provide prioritised clickable findings, a revision-aware readiness panel, exact-source evidence inspector, recorded financial / signing / residue / reconciliation summaries, text review briefs, one-change undo and a confirmed reset. Evidence or financial record changes can reopen dependent review checkpoints. Undo creates a new revision and cannot restore approval. The public demo remains session-only and must contain fictional information; no authentication, durable case storage, OCR, or external AI was added.
 

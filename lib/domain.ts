@@ -44,7 +44,7 @@ export type Ledger = {
   id: string;
   description: string;
   kind: "realisation" | "receipt" | "expense" | "distribution";
-  pence: number;
+  pence: number | null;
   date: string;
   evidence: string;
 };
@@ -98,13 +98,14 @@ export type Matter = {
   notification: "unreviewed" | "not required" | "notified";
   notificationDate: string;
   notificationEvidence: string;
+  notificationOrderConfirmed: boolean;
   registration: "not submitted" | "submitted" | "registered";
   registrationRef: string;
   checks: Check[];
   gifts: Gift[];
   ledger: Ledger[];
-  openingPence: number;
-  statementPence: number;
+  openingPence: number | null;
+  statementPence: number | null;
   notes: string;
   revision: number;
   reviews: Review[];
@@ -156,10 +157,12 @@ export const sources: Record<string, { name: string; url: string }> = {
   },
   internal: { name: "EstatePilot · prototype quality gate", url: "" },
 };
-export const money = (p: number) =>
-  new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(
-    p / 100,
-  );
+export function money(p: number | null): string {
+  if (p === null || !Number.isSafeInteger(p)) return "Unknown";
+  const abs = BigInt(Math.abs(p)), hundred = BigInt(100);
+  const pounds = new Intl.NumberFormat("en-GB", {style:"currency", currency:"GBP", minimumFractionDigits:0, maximumFractionDigits:0}).format(abs / hundred);
+  return (p < 0 ? "-" : "") + pounds + "." + String(abs % hundred).padStart(2, "0");
+}
 export function parsePence(s: string): number | null {
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(s.trim())) return null;
   const [a, b = ""] = s.trim().split(".");
@@ -172,42 +175,38 @@ export function validDate(s: string) {
   return Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === s;
 }
 const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
-const validAmount = (p: number | null): p is number =>
+export const validAmount = (p: number | null): p is number =>
   p !== null && Number.isSafeInteger(p) && p >= 0 && p <= 999999999999;
+// Retain precision in the accumulator and refuse figures outside safe integer range.
+function safeSum(values: number[]): number | null {
+  const n = values.reduce((sum, value) => sum + BigInt(value), BigInt(0));
+  return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(n) : null;
+}
+export function confirmedEvidence(e: Evidence): boolean {
+  return !!(e.confirmed && e.title.trim() && e.excerpt.trim() && validDate(e.date));
+}
 export function totals(m: Matter) {
   const known = m.assets.filter((a) => validAmount(a.pence));
-  const assetPence = known
-    .filter((a) => !a.liability)
-    .reduce((n, a) => n + (a.pence ?? 0), 0);
-  const debtPence = known
-    .filter((a) => a.liability)
-    .reduce((n, a) => n + (a.pence ?? 0), 0);
+  const assetPence = safeSum(known.filter(a => !a.liability).map(a => a.pence!));
+  const debtPence = safeSum(known.filter(a => a.liability).map(a => a.pence!));
   return {
     assetPence,
     debtPence,
-    netPence: assetPence - debtPence,
+    netPence: assetPence === null || debtPence === null ? null : safeSum([assetPence, -debtPence]),
     unknown: m.assets.length - known.length,
   };
 }
 export function reconcile(m: Matter) {
-  const sum = (k: Ledger["kind"]) =>
-    m.ledger
-      .filter((l) => l.kind === k && validAmount(l.pence))
-      .reduce((n, l) => n + l.pence, 0);
-  const realisations = sum("realisation"),
-    receipts = sum("receipt"),
-    expenses = sum("expense"),
-    distributions = sum("distribution");
-  const balance =
-    m.openingPence + realisations + receipts - expenses - distributions;
-  return {
-    realisations,
-    receipts,
-    expenses,
-    distributions,
-    balance,
-    difference: balance - m.statementPence,
+  const unknownTransactions = m.ledger.filter(l => !validAmount(l.pence)).length;
+  const sum = (k: Ledger["kind"]) => {
+    const rows = m.ledger.filter(l => l.kind === k);
+    return rows.some(l => !validAmount(l.pence)) ? null : safeSum(rows.map(l => l.pence!));
   };
+  const realisations = sum("realisation"), receipts = sum("receipt"), expenses = sum("expense"), distributions = sum("distribution");
+  const balance = validAmount(m.openingPence) && realisations !== null && receipts !== null && expenses !== null && distributions !== null
+    ? safeSum([m.openingPence, realisations, receipts, -expenses, -distributions]) : null;
+  const difference = balance !== null && validAmount(m.statementPence) ? safeSum([balance, -m.statementPence]) : null;
+  return {realisations, receipts, expenses, distributions, balance, difference, unknownTransactions};
 }
 export function findings(m: Matter): Finding[] {
   const f: Finding[] = [];
@@ -231,8 +230,7 @@ export function findings(m: Matter): Finding[] {
     });
   const confirmed = (id: string) =>
     m.evidence.some(
-      (e) =>
-        e.id === id && e.confirmed && e.excerpt.trim() && validDate(e.date),
+      (e) => e.id === id && confirmedEvidence(e),
     );
   const doc = (kind: string) =>
     m.evidence.some((e) => e.kind === kind && confirmed(e.id));
@@ -257,11 +255,11 @@ export function findings(m: Matter): Finding[] {
       "Identify the authoritative record.",
     );
   for (const e of m.evidence)
-    if (e.confirmed && (!e.excerpt.trim() || !validDate(e.date)))
+    if (e.confirmed && !confirmedEvidence(e))
       add(
         "e-" + e.id,
         "Incomplete confirmed evidence",
-        e.title + " requires a dated excerpt.",
+        (e.title || "Untitled evidence") + " requires a title and dated excerpt.",
         "internal",
         [e.id],
       );
@@ -272,6 +270,10 @@ export function findings(m: Matter): Finding[] {
         "Incomplete person record",
         "Name and role are required.",
       );
+  if (!m.title.trim()) add("matter-title", "Matter name missing", "Record a fictional matter name.");
+  if (m.module === "Probate" || m.module === "Trusts") {
+    if (totals(m).netPence === null) add("financial-overflow", "Recorded totals exceed supported range", "Review the inventory; totals cannot safely be calculated.", "valuation");
+  }
   if (m.module === "Probate") {
     if (!m.deceased.trim() || !validDate(m.deathDate))
       add(
@@ -280,6 +282,8 @@ export function findings(m: Matter): Finding[] {
         "Record the full name and valid date of death.",
         "probate",
       );
+    if (m.evidence.some(e => e.kind === "Will" && confirmedEvidence(e) && validDate(m.deathDate) && e.date > m.deathDate))
+      add("will-date", "Will record dated after death", "Check the document date against the recorded date of death; do not assume the will date is correct.", "probate", m.evidence.filter(e=>e.kind==="Will").map(e=>e.id));
     if (!doc("Death certificate"))
       add(
         "death-cert",
@@ -314,12 +318,12 @@ export function findings(m: Matter): Finding[] {
         "intestacy",
       );
     if (
-      !m.people.some((p) => p.role === "Executor" || p.role === "Administrator")
+      !m.people.some((p) => p.name.trim() && (m.probateRoute === "testate" ? p.role === "Executor" : m.probateRoute === "intestate" ? p.role === "Administrator" : ["Executor","Administrator"].includes(p.role)))
     )
       add(
         "applicant",
         "No proposed personal representative",
-        "Identify the proposed applicant.",
+        "Identify the proposed applicant for the recorded route. Grants with will annexed and other exceptions need separate practitioner review.",
         "probate",
       );
     if (!m.assets.length)
@@ -348,11 +352,11 @@ export function findings(m: Matter): Finding[] {
           "valuation",
           [a.evidence],
         );
-      if (!confirmed(a.evidence))
+      if (!confirmed(a.evidence) || !m.evidence.some(e=>e.id===a.evidence && ["Valuation","Statement"].includes(e.kind)))
         add(
           "ev-" + a.id,
           "Valuation evidence missing",
-          a.label + ": link a confirmed source.",
+          a.label + ": link a confirmed valuation or statement.",
           "valuation",
           [a.evidence],
         );
@@ -409,8 +413,8 @@ export function findings(m: Matter): Finding[] {
         "Confirm document and relevant form version.",
         "lpa",
       );
-    if (!m.people.some((p) => p.role === "Donor"))
-      add("donor", "Donor not recorded", "Add donor details.", "lpa");
+    if (m.people.filter(p=>p.role==="Donor").length!==1)
+      add("donor", "Single donor record required", "Check that the supported LPA file has exactly one donor.", "lpa");
     if (!m.people.some((p) => p.role === "Attorney"))
       add(
         "attorneys",
@@ -418,13 +422,15 @@ export function findings(m: Matter): Finding[] {
         "At least one attorney record is required.",
         "lpa",
       );
-    if (!m.people.some((p) => p.role === "Certificate provider"))
-      add(
-        "cp",
-        "Certificate provider missing",
-        "Record provider details.",
-        "lpa",
-      );
+    if (m.people.filter(p=>p.role==="Certificate provider").length!==1)
+      add("cp", "Single certificate provider required", "Record exactly one certificate provider for this LPA.", "lpa");
+    const donorNames = m.people.filter(p=>p.role==="Donor").map(p=>norm(p.name)).filter(Boolean);
+    const attorneyNames = m.people.filter(p=>["Attorney","Replacement attorney"].includes(p.role)).map(p=>norm(p.name)).filter(Boolean);
+    for (const p of m.people.filter(p=>p.role==="Certificate provider"))
+      if (donorNames.includes(norm(p.name)) || attorneyNames.includes(norm(p.name)))
+        add("cp-conflict-"+p.id, "Certificate provider role conflict", "The recorded name matches the donor or an attorney. Resolve identity and eligibility before approval.", "lpa");
+    if (attorneyNames.some(name=>donorNames.includes(name)))
+      add("donor-attorney-conflict", "Donor and attorney name conflict", "Resolve possible role or identity conflict before review.", "lpa");
     for (const p of m.people)
       if (!p.address.trim())
         add(
@@ -502,11 +508,11 @@ export function findings(m: Matter): Finding[] {
           "lpa",
         );
     for (const s of m.signers) {
-      if (!s.name.trim() || !validDate(s.date) || !confirmed(s.evidence))
+      if (!s.name.trim() || !validDate(s.date) || !confirmed(s.evidence) || !m.evidence.some(e=>e.id===s.evidence && e.kind==="LPA pack"))
         add(
           "sig-" + s.id,
           "Incomplete signature record",
-          s.role + ": name, date and confirmed evidence are needed.",
+          s.role + ": name, date and confirmed LPA-pack evidence are needed.",
           "lpa",
           [s.evidence],
         );
@@ -524,20 +530,20 @@ export function findings(m: Matter): Finding[] {
           [s.evidence],
         );
       if (
-        s.role === "donor" &&
-        m.people.some(
-          (p) =>
-            ["Attorney", "Replacement attorney"].includes(p.role) &&
-            norm(p.name) === norm(s.witness),
-        )
+        ["donor","section 5"].includes(s.role) &&
+        !!s.witness.trim() && attorneyNames.includes(norm(s.witness))
       )
         add(
           "donor-witness-" + s.id,
           "Donor witness conflict",
-          "An attorney or replacement attorney is recorded as donor witness.",
+          "An attorney or replacement attorney is recorded as witness for the donor or section 5.",
           "lpa",
           [s.evidence],
         );
+      if (["attorney","replacement attorney"].includes(s.role) && s.witness.trim() && donorNames.includes(norm(s.witness)))
+        add("attorney-witness-"+s.id, "Attorney witness conflict", "The donor is recorded as an attorney witness. Check the recorded name and correct the signing record.", "lpa", [s.evidence]);
+      if (s.role==="section 5" && !donorNames.includes(norm(s.name)))
+        add("section5-party-"+s.id, "Section 5 signatory needs review", "The recorded name is not the donor. Signing by direction is outside this prototype.", "lpa", [s.evidence]);
       if (s.witness.trim() && norm(s.witness) === norm(s.name))
         add(
           "self-" + s.id,
@@ -570,13 +576,14 @@ export function findings(m: Matter): Finding[] {
           [a.evidence, b.evidence],
         );
     };
-    if (m.lpaType === "LP1H" && !one("section 5"))
+    if (m.lpaType === "LP1H" && by("section 5").length!==1)
       add(
         "s5",
-        "Health and welfare section 5 missing",
+        "Health and welfare section 5 missing or duplicated",
         "Review life-sustaining treatment decision and witnessed signature.",
         "lpa",
       );
+    if (m.lpaType === "LP1F" && by("section 5").length) add("section5-type", "Section 5 signature in LP1F file", "Check form type and signature record; life-sustaining treatment section 5 applies to LP1H.", "lpa");
     for (const s of [...by("section 5"), ...by("continuation")])
       before(s, donor, "Preliminary sections before donor section 9");
     before(donor, cp, "Donor section 9 before certificate provider section 10");
@@ -593,6 +600,8 @@ export function findings(m: Matter): Finding[] {
         add("page-" + p.id, "Page or field not confirmed", p.label, "lpa", [
           p.evidence,
         ]);
+    if (m.notification === "not required" && m.people.some(p=>p.role==="Person to notify"))
+      add("notification-conflict", "Notification status conflicts with person record", "A person to notify is recorded; review section 6 and the LP3 requirement.", "lpa");
     if (m.notification === "unreviewed")
       add(
         "notify",
@@ -617,6 +626,8 @@ export function findings(m: Matter): Finding[] {
           "lpa",
           [m.notificationEvidence, app.evidence],
         );
+      else if (app && validDate(app.date) && m.notificationDate === app.date && !m.notificationOrderConfirmed)
+        add("notification-same-day", "Same-day notification order unconfirmed", "Confirm LP3 notification took place before the registration signature; dates alone do not show sequence.", "lpa", [m.notificationEvidence, app.evidence]);
     }
     if (m.registration !== "not submitted" && !m.registrationRef.trim())
       add(
@@ -627,10 +638,10 @@ export function findings(m: Matter): Finding[] {
       );
   }
   if (m.module === "Wills") {
-    if (!m.people.some((p) => p.role === "Testator"))
+    if (m.people.filter(p=>p.role==="Testator").length!==1)
       add(
         "testator",
-        "Testator missing",
+        "Single testator record required",
         "Capture testator and instructions.",
         "will",
       );
@@ -659,10 +670,11 @@ export function findings(m: Matter): Finding[] {
         "Review drafting instructions, not legal entitlement.",
         "will",
       );
+    if (duplicate(m.gifts.map(g=>g.id))) add("gift-duplicate", "Duplicate gift record ID", "Review gift identifiers.", "will");
     for (const g of m.gifts)
       if (
         !g.instruction.trim() ||
-        !m.people.some((p) => p.id === g.beneficiary)
+        !m.people.some((p) => p.id === g.beneficiary && p.role==="Beneficiary" && p.name.trim())
       )
         add(
           "gift-" + g.id,
@@ -706,7 +718,9 @@ export function findings(m: Matter): Finding[] {
           [l.evidence],
         );
     const r = reconcile(m);
-    if (r.difference !== 0)
+    if (r.balance === null || r.difference === null)
+      add("reconcile-incomplete", "Reconciliation not yet calculable", "Record all valid cash amounts and both balances; no unknown value is treated as zero.", "accounts");
+    else if (r.difference !== 0)
       add(
         "reconcile",
         "Reconciliation discrepancy",
@@ -738,6 +752,14 @@ export function findings(m: Matter): Finding[] {
           [a.evidence],
         );
   }
+  const requiredCheckIds: Record<Module,string[]> = {
+    Probate:["originals","entitlement","tax-context","admin-plan"],
+    LPA:["capacity","eligibility","same-original"],
+    Wills:["capacity","witness","contingency"],
+    Accounts:["liab"], Trusts:["trs","deed","accounts"]
+  };
+  if (requiredCheckIds[m.module].some(id=>!m.checks.some(c=>c.id===id)) || duplicate(m.checks.map(c=>c.id)))
+    add("check-register","Workflow checkpoint register incomplete or duplicated","Restore each required prototype checkpoint exactly once.");
   for (const c of m.checks)
     if (!c.done || !confirmed(c.evidence))
       add(
@@ -759,12 +781,15 @@ export function findings(m: Matter): Finding[] {
 }
 export function approved(m: Matter) {
   return (
-    m.reviews.some((r) => r.revision === m.revision) &&
+    m.reviews.some((r) => r.revision === m.revision && r.reviewer.trim() && r.note.trim() && Number.isFinite(Date.parse(r.at))) &&
     !findings(m).some((f) => f.level === "blocker")
   );
 }
 export function revise(m: Matter, patch: Partial<Matter>): Matter {
   const next = { ...m, ...patch, revision: m.revision + 1, reviews: m.reviews };
+  // Changing a checkpoint's evidence link requires the practitioner to reconfirm it.
+  if (patch.checks) next.checks = next.checks.map(c=>m.checks.some(old=>old.id===c.id && old.evidence!==c.evidence) ? {...c,done:false}:c);
+  if (patch.pages) next.pages = next.pages.map(c=>m.pages.some(old=>old.id===c.id && old.evidence!==c.evidence) ? {...c,done:false}:c);
   // Evidence changes supersede earlier check confirmations linked to that record.
   // Confirming a replacement extract is not equivalent to reperforming the checkpoint.
   if (patch.evidence) {
@@ -782,11 +807,23 @@ export function revise(m: Matter, patch: Partial<Matter>): Matter {
     next.taxRoute = "unreviewed";
     next.checks = next.checks.map(c => c.id === "tax-context" ? {...c, done:false} : c);
   }
+  if (m.module === "Probate" && (patch.people || patch.deceased !== undefined || patch.probateRoute !== undefined || patch.deathDate !== undefined)) {
+    next.checks = next.checks.map(c=>["originals","entitlement","admin-plan","tax-context"].includes(c.id)?{...c,done:false}:c);
+    next.taxRoute="unreviewed";
+  }
+  if (m.module === "Probate" && patch.assets) next.checks=next.checks.map(c=>c.id==="admin-plan"?{...c,done:false}:c);
+  if (m.module === "Wills" && (patch.people || patch.gifts)) next.checks=next.checks.map(c=>({...c,done:false}));
+  if (m.module === "Trusts" && (patch.people || patch.assets)) next.checks=next.checks.map(c=>({...c,done:false}));
+  if (m.module === "Accounts" && (patch.ledger || patch.people || patch.openingPence !== undefined || patch.statementPence !== undefined)) next.checks=next.checks.map(c=>({...c,done:false}));
   if (m.module === "LPA") {
+    if (patch.notification !== undefined || patch.notificationDate !== undefined || patch.notificationEvidence !== undefined || patch.signers || patch.people || patch.evidence || patch.lpaType)
+      next.notificationOrderConfirmed=false;
+    if (patch.notification !== undefined || patch.notificationDate !== undefined || patch.notificationEvidence !== undefined)
+      next.pages=next.pages.map(c=>["p5","p12"].includes(c.id)?{...c,done:false}:c);
     if (patch.signers || patch.people || patch.evidence || (patch.lpaType && patch.lpaType !== m.lpaType))
       next.sameDayConfirmed = false;
     if (patch.signers || patch.people) {
-      next.checks = next.checks.map(c => ["eligibility","same-original"].includes(c.id) ? {...c,done:false} : c);
+      next.checks = next.checks.map(c => (patch.people || ["eligibility","same-original"].includes(c.id)) ? {...c,done:false} : c);
       next.pages = next.pages.map(c => c.id === "p9" ? {...c,done:false} : c);
     }
     if (patch.lpaType && patch.lpaType !== m.lpaType) {
@@ -805,6 +842,8 @@ export function approve(
   if (
     !reviewer.trim() ||
     !note.trim() ||
+    !Number.isFinite(Date.parse(at)) ||
+    approved(m) ||
     findings(m).some((f) => f.level === "blocker")
   )
     throw new Error("Resolve blockers and provide reviewer and rationale.");
@@ -846,7 +885,7 @@ export function exportMatter(m: Matter) {
       matter: m,
       findings: findings(m),
       totals:
-        m.module === "Probate"
+        m.module === "Probate" || m.module === "Trusts"
           ? totals(m)
           : m.module === "Accounts"
             ? reconcile(m)
@@ -867,7 +906,7 @@ export function ledgerCsv(m: Matter) {
   return [
     "Description,Type,Date,Amount GBP,Evidence",
     ...m.ledger.map((l) =>
-      [l.description, l.kind, l.date, (l.pence / 100).toFixed(2), l.evidence]
+      [l.description, l.kind, l.date, validAmount(l.pence) ? (l.pence / 100).toFixed(2) : "", l.evidence]
         .map(csvCell)
         .join(","),
     ),

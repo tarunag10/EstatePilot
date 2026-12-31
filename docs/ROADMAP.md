@@ -4,6 +4,8 @@
 
 **v0.2 shipped:** practice portfolio, blank fictional intake, source inspector, actionable findings, review brief, visual summaries, confirmed reset and revision-safe undo. Conservative re-review controls for edited evidence, probate inputs and LPA signatures. See [product upgrade](PRODUCT-UPGRADE.md).
 
+**v0.4 review:** printable draft reports, explicit incomplete cash reconciliation, stricter role/witness and LP3 same-day checks, evidence/approval re-review safeguards, executable fictional evaluation cases.
+
 **Next (supervised discovery):** practitioner interviews; map full variants of probate applications, grants with will annexed, renunciation, non-standard/signing-by-direction LPAs, joint attorney applications, applicable form versions and continuation sheets; formal rule review; build independent gold set. Improve party/evidence consistency and edge cases with reviewers.
 
 **Then (prototype hardening):** authentic document ingestion and exact page/offset provenance, secure DOCX export, file hashes and signed revision approvals; database-backed version history, role checks, tenant isolation, secure network model adapters, fully validated trust/IHT workflow, accounting journals and opening/closing schedules. Integrations only with owners' consent.

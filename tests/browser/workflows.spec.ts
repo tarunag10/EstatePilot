@@ -226,3 +226,58 @@ test("responsive workspace and register remain contained at compact and tablet w
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
+
+test("unknown amount stops reconciliation; undo restores the input and the arithmetic", async ({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:/Vale estate · accounts/}).click();
+  await page.getByRole("button",{name:"Ledger",exact:true}).click();
+  const opening=page.getByLabel("Opening cash (GBP)");
+  await expect(opening).toHaveValue("0.00");
+  await opening.fill("");
+  await expect(page.getByText(/Reconciliation unavailable until/)).toBeVisible();
+  await expect(page.getByText("Unknown",{exact:true})).not.toHaveCount(0);
+  await page.getByRole("button",{name:"Undo edit"}).click();
+  await expect(opening).toHaveValue("0.00");
+  await expect(page.getByText("-£500.00",{exact:true})).toBeVisible();
+});
+test("printable draft reports download with real evidence and findings across all modules",async({page})=>{
+  const {readFile}=await import("node:fs/promises");
+  await page.goto("/");
+  for(const [name,id,heading] of [
+    ["Mabel Rowan estate","EP-003","Draft probate readiness pack"],
+    ["Iris Fen · LP1F","EP-004","Draft LPA preflight report"],
+    ["Nora Lake · will instructions","EP-005","Draft will instructions"],
+    ["Vale estate · accounts","EP-006","Draft estate cash accounts"],
+    ["Rowan family trust","EP-008","Draft trust administration register"]
+  ]){
+    await page.getByRole("button",{name:new RegExp(name)}).first().click();
+    await page.getByRole("button",{name:/Review & approval/}).click();
+    const pending=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Draft report (HTML)"}).click();
+    const report=await pending;
+    expect(report.suggestedFilename()).toBe(id+"-draft-report.html");
+    const html=await readFile((await report.path())!,"utf8");
+    for(const marker of [heading,"Fictional demonstration","Evidence register","Readiness findings"]) expect(html).toContain(marker);
+  }
+});
+test("LPA donor witness conflict is actionable in signing records",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:/Iris Fen · LP1H/}).click();
+  await page.getByRole("button",{name:"Signing checks"}).click();
+  const record=page.locator(".record").filter({has:page.getByRole("heading",{name:/attorney · Lea Fen/i})});
+  await record.getByLabel("Witness name").fill("Iris Fen");
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await expect(page.getByRole("heading",{name:"Attorney witness conflict"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Record demo approval"})).toBeDisabled();
+});
+test("Wills and trusts overview and review pass selected automated accessibility tests", async({page})=>{
+  await page.goto("/");
+  for(const name of [/Nora Lake · will instructions/,/Rowan family trust/]){
+    await page.getByRole("button",{name}).first().click();
+    for(const tab of ["Overview","Review & approval"]){
+      await page.getByRole("button",{name:new RegExp("^"+tab)}).click();
+      const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+      expect(result.violations).toEqual([]);
+    }
+  }
+});
