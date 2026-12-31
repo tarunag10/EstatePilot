@@ -170,6 +170,68 @@ export function importLedgerCsv(
   return { rows, errors };
 }
 
+const csvCell = (value: unknown) => {
+  const text = String(value ?? "");
+  return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+};
+
+function jsonRecords(text: string, key: string): { records: Record<string, unknown>[] } | { error: string } {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return { error: "The file is not valid JSON." }; }
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray((parsed as Record<string, unknown>)[key])
+      ? ((parsed as Record<string, unknown>)[key] as unknown[])
+      : null;
+  if (!list) return { error: "JSON must be an array of records or an object with a '" + key + "' array." };
+  if (!list.every((item) => item && typeof item === "object" && !Array.isArray(item)))
+    return { error: "Each JSON record must be an object." };
+  return { records: list as Record<string, unknown>[] };
+}
+
+// Accepts CSV or a JSON array of records (pence values are integers).
+export function importAssets(text: string, evidenceIds: string[], newId: () => string): ImportResult<Asset> {
+  if (!/^\s*[\[{]/.test(text)) return importAssetsCsv(text, evidenceIds, newId);
+  const parsed = jsonRecords(text, "assets");
+  if ("error" in parsed) return { rows: [], errors: [parsed.error] };
+  const lines = ["Description,Holder,Type,Ownership,Share %,Value GBP,Valuation date,Evidence ID"];
+  for (const r of parsed.records) {
+    const pence = r.pence;
+    const value = typeof pence === "number" ? (Number.isInteger(pence) ? (pence / 100).toFixed(2) : "invalid") : pence === null || pence === undefined ? (r.valueGbp ?? r.value ?? "") : "invalid";
+    const type = r.liability === true || String(r.type ?? "").toLowerCase() === "liability" || String(r.type ?? "").toLowerCase() === "debt" ? "Liability" : "Asset";
+    lines.push([
+      r.label ?? r.description ?? "", r.holder ?? "", type, r.ownership ?? "unknown",
+      r.sharePct ?? r.share ?? "", value, r.date ?? r.valuationDate ?? "", r.evidence ?? r.evidenceId ?? "",
+    ].map(csvCell).join(","));
+  }
+  return importAssetsCsv(lines.join("\n"), evidenceIds, newId);
+}
+
+export function importLedger(text: string, evidenceIds: string[], newId: () => string): ImportResult<Ledger> {
+  if (!/^\s*[\[{]/.test(text)) return importLedgerCsv(text, evidenceIds, newId);
+  const parsed = jsonRecords(text, "ledger");
+  if ("error" in parsed) return { rows: [], errors: [parsed.error] };
+  const lines = ["Description,Type,Date,Amount GBP,Evidence,Account,Beneficiary"];
+  for (const r of parsed.records) {
+    const pence = r.pence;
+    const amount = typeof pence === "number" ? (Number.isInteger(pence) ? (pence / 100).toFixed(2) : "invalid") : pence === null || pence === undefined ? (r.amountGbp ?? r.amount ?? "") : "invalid";
+    lines.push([
+      r.description ?? "", r.kind ?? r.type ?? r.category ?? "", r.date ?? "", amount,
+      r.evidence ?? r.evidenceId ?? "", r.account ?? "", r.beneficiary ?? "",
+    ].map(csvCell).join(","));
+  }
+  return importLedgerCsv(lines.join("\n"), evidenceIds, newId);
+}
+
+export const assetsJsonExample = JSON.stringify([
+  { label: "Example savings account", holder: "Example Bank (fictional)", liability: false, ownership: "sole", sharePct: null, pence: 100000, date: "2026-01-01", evidence: "evidence-id" },
+  { label: "Example loan", holder: "Example Lender (fictional)", liability: true, ownership: "sole", sharePct: null, pence: 25000, date: "2026-01-01", evidence: "evidence-id" },
+], null, 2);
+
+export const ledgerJsonExample = JSON.stringify([
+  { description: "Example receipt", kind: "receipt", date: "2026-01-01", pence: 10000, evidence: "evidence-id", account: "Example account", beneficiary: "" },
+], null, 2);
+
 export const assetsCsvTemplate = [
   "Description,Holder,Type,Ownership,Share %,Value GBP,Valuation date,Evidence ID",
   "Example savings account,Example Bank (fictional),Asset,sole,,1000.00,2026-01-01,evidence-id",

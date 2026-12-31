@@ -34,11 +34,15 @@ import {
   Undo2,
   ListChecks,
   FileText,
+  History,
+  Copy,
+  Upload,
 } from "lucide-react";
 import { Portfolio, Modal, EvidenceInspector, MatterVisual, labels } from "./workbench";
-import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, type ReviewFilter } from "../lib/workspace";
+import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, evidenceChecklist, dueState, nextMatterId, cloneMatter, searchWorkspace, hasMissingEvidence, type ReviewFilter } from "../lib/workspace";
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
+import { importAssets, importLedger } from "../lib/import";
 import { exportReport } from "../lib/report";
 import { Documents, downloadFile as download } from "./documents";
 import { STORAGE_KEY, parseStoredWorkspace, serializeWorkspace } from "../lib/storage";
@@ -52,6 +56,8 @@ import {
   type Ledger,
   type Check as Task,
   type Gift,
+  type Deadline,
+  historyCsv,
   findings,
   totals,
   reconcile,
@@ -60,6 +66,9 @@ import {
   revise,
   approve,
   approved,
+  reopen,
+  chaserLetters,
+  missingValuationAssets,
   draftLetter,
   ledgerCsv,
   sources,
@@ -299,8 +308,16 @@ function App() {
   const [hydrated, setHydrated] = useState(false);
   const [saveState, setSaveState] = useState<"pending" | "saved" | "error">("pending");
   const [restoreNotice, setRestoreNotice] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [cloneTitle, setCloneTitle] = useState("");
+  const [chaserOpen, setChaserOpen] = useState("");
+  const [importState, setImportState] = useState<{ title: string; imported: number; errors: string[] } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const assetFileRef = useRef<HTMLInputElement>(null);
+  const ledgerFileRef = useRef<HTMLInputElement>(null);
   const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
   /* eslint-disable react-hooks/set-state-in-effect -- Browser storage is read after mount so server and client markup match, and the save status reports the storage result. */
   useEffect(() => {
@@ -338,7 +355,7 @@ function App() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        if (searchRef.current) {event.preventDefault(); searchRef.current.focus();}
+        event.preventDefault(); setGlobalQuery(""); setSearchOpen(true);
       }
       if (event.key === "Escape") setMobile(false);
     };
@@ -364,7 +381,12 @@ function App() {
   const accepted = approved(m);
   const t = totals(m);
   const r = reconcile(m);
+  const today = new Date().toISOString().slice(0, 10);
   const update = (patch: Partial<Matter>) => {
+    if (approved(m)) {
+      setMessage("This revision is approved and locked. Reopen the matter in Review & approval before editing.");
+      return;
+    }
     setUndo(old => ({...old, [m.id]: [...(old[m.id] ?? []), structuredClone(m)].slice(-20)}));
     setMatters((old) => old.map((x) => (x.id === m.id ? revise(x, patch) : x)));
     setMessage("");
@@ -410,17 +432,19 @@ function App() {
     moduleTab,
     "Documents",
     "Assist",
+    "Activity",
     "Review & approval",
   ];
   const listed = matters.filter(
     (x) =>
       (filter === "All" || x.module === filter) &&
-      (matterStatus === "all" || (matterStatus === "blocked" && findings(x).some(f => f.level === "blocker")) || (matterStatus === "ready" && !approved(x) && !findings(x).some(f => f.level === "blocker")) || (matterStatus === "approved" && approved(x))) &&
+      (matterStatus === "all" || (matterStatus === "blocked" && findings(x).some(f => f.level === "blocker")) || (matterStatus === "ready" && !approved(x) && !findings(x).some(f => f.level === "blocker")) || (matterStatus === "approved" && approved(x)) || (matterStatus === "overdue" && x.deadlines.some(d => dueState(d.dueDate, today, d.done).state === "overdue")) || (matterStatus === "evidence" && hasMissingEvidence(x))) &&
       [x.title, x.id, x.subtitle]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const globalResults = searchWorkspace(matters, globalQuery);
   const selectModule = (module: Module | "All") => {
     setFilter(module);
     setShowPortfolio(false);
@@ -473,11 +497,45 @@ function App() {
   function createMatter() {
     const template = fixtures.find(x => x.id === createType);
     if (!template || !createTitle.trim()) return;
-    let n = 9;
-    while (matters.some(x => x.id === "EP-" + String(n).padStart(3,"0"))) n++;
-    const newMatter = newPracticeMatter(template, "EP-" + String(n).padStart(3,"0"), createTitle);
+    const newMatter = newPracticeMatter(template, nextMatterId(matters), createTitle);
     setMatters(old => [...old,newMatter]); setFilter("All"); setQuery(""); setMatterStatus("all");
     switchMatter(newMatter.id); setCreateOpen(false); setCreateTitle(""); setMessage("New fictional matter created.");
+  }
+  function duplicateMatter() {
+    if (!cloneTitle.trim()) return;
+    const id = nextMatterId(matters);
+    const copy = cloneMatter(m, id, cloneTitle);
+    setMatters(old => [...old, copy]);
+    setCloneOpen(false); setCloneTitle("");
+    setFilter("All"); setQuery(""); setMatterStatus("all");
+    switchMatter(id);
+    setMessage("Fictional matter duplicated as " + id + " at revision 0. Approvals are not copied.");
+  }
+  function goToResult(r: ReturnType<typeof searchWorkspace>[number]) {
+    setSearchOpen(false); setGlobalQuery("");
+    setFilter("All"); setMatterStatus("all"); setQuery("");
+    switchMatter(r.matterId);
+    setShowSources(false);
+    setTab(r.section);
+    setHighlighted(r.recordId ?? "");
+    if (r.section === "Evidence" && r.recordId) setActiveEvidence(r.recordId);
+    if (r.recordId) {
+      const recordId = r.recordId, evidenceSection = r.section === "Evidence";
+      window.setTimeout(() => document.getElementById((evidenceSection ? "evidence-" : "record-") + recordId)?.scrollIntoView({ block: "center", behavior: "instant" }), 150);
+    }
+  }
+  async function importFile(kind: "assets" | "ledger", file: File | undefined) {
+    if (!file) return;
+    const title = kind === "assets" ? "Asset import" : "Ledger import";
+    if (approved(m)) { setImportState({ title, imported: 0, errors: ["This revision is approved and locked. Reopen the matter before importing."] }); return; }
+    if (file.size > 1_000_000) { setImportState({ title, imported: 0, errors: ["File is too large. Use a CSV or JSON file under 1 MB."] }); return; }
+    try {
+      const text = await file.text(), evidenceIds = m.evidence.map(e => e.id);
+      const result = kind === "assets" ? importAssets(text, evidenceIds, uid) : importLedger(text, evidenceIds, uid);
+      if (kind === "assets" && result.rows.length) update({ assets: [...m.assets, ...(result.rows as Asset[])] });
+      if (kind === "ledger" && result.rows.length) update({ ledger: [...m.ledger, ...(result.rows as Ledger[])] });
+      setImportState({ title, imported: result.rows.length, errors: result.errors });
+    } catch { setImportState({ title, imported: 0, errors: ["The file could not be read."] }); }
   }
   function openEvidence(id:string) {
     setInspected(id);
@@ -494,6 +552,7 @@ function App() {
     else scrollMain();
   }
   function restoreEdit() {
+    if (approved(m)) { setMessage("This revision is approved and locked. Reopen the matter in Review & approval before restoring an edit."); return; }
     const stack = undo[m.id] ?? [];
     const previous = stack[stack.length - 1];
     if (!previous) return;
@@ -563,10 +622,12 @@ function App() {
                     label: "",
                     holder: "",
                     ownership: "unknown",
+                    sharePct: null,
                     pence: null,
                     date: "",
                     evidence: "",
                     liability: false,
+                    history: [],
                   },
                 ],
               })
@@ -576,6 +637,11 @@ function App() {
           </Button>
         }
       >
+        <div className="panel-tools">
+          <button className="btn" onClick={() => assetFileRef.current?.click()}><Upload size={16} /> Import assets</button>
+          <input ref={assetFileRef} type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; importFile("assets", file); }} />
+          {(m.module === "Probate" || m.module === "Trusts") && <button className="btn" disabled={!chaserLetters(m)} title={!chaserLetters(m) ? "No recorded asset is missing valuation evidence." : undefined} onClick={() => setChaserOpen(chaserLetters(m))}><Mail size={16} /> Chaser letters{chaserLetters(m) ? " (" + missingValuationAssets(m).length + ")" : ""}</button>}
+        </div>
         <div className="summary-strip">
           <div>
             <span>Recorded assets</span>
@@ -885,6 +951,27 @@ function App() {
         </div>
         <MatterVisual matter={m} open={()=>setTab(moduleTab)} />
         <Panel
+          title="Key dates"
+          description="Track limitation dates, notifications and follow-ups. Dates are compared with today in this browser."
+          action={<Button onClick={() => update({ deadlines: [...m.deadlines, { id: uid(), title: "", dueDate: "", done: false, note: "" }] })}><Plus size={16} /> Add key date</Button>}
+        >
+          {m.deadlines.length ? <div className="key-dates">{m.deadlines.map(d => {
+            const change = (patch: Partial<Deadline>) => update({ deadlines: editRow(m.deadlines, d.id, patch) });
+            const state = dueState(d.dueDate, today, d.done);
+            const statusType = d.done || state.state === "done" ? "ready" : state.state === "overdue" || state.state === "invalid" ? "blocked" : "pending";
+            const label = d.done ? "Done" : state.state === "overdue" ? "Overdue by " + state.days + (state.days === 1 ? " day" : " days") : state.state === "today" ? "Due today" : state.state === "upcoming" ? "Due in " + state.days + (state.days === 1 ? " day" : " days") : "Date not valid";
+            return <article className="key-date" key={d.id}>
+              <div className="key-date-head"><Status type={statusType}>{label}</Status><button className="text-link" onClick={() => update({ deadlines: remove(m.deadlines, d.id) })}><Trash2 size={15} /> Remove key date</button></div>
+              <div className="fields">
+                <Field label="Key date" value={d.title} onChange={v => change({ title: v })} />
+                <Field label="Due date" type="date" value={d.dueDate} onChange={v => change({ dueDate: v })} />
+                <Field label="Key date note" value={d.note} onChange={v => change({ note: v })} />
+              </div>
+              <label className="task-label"><input type="checkbox" checked={d.done} onChange={e => change({ done: e.target.checked })} /> Mark as done</label>
+            </article>;
+          })}</div> : <Empty text="No key dates recorded for this matter." />}
+        </Panel>
+        <Panel
           title="Workflow checkpoints"
           description="Link supporting records and confirm each item."
         >
@@ -1024,7 +1111,18 @@ function App() {
     );
   }
   function evidence() {
+    const expected = evidenceChecklist(m);
     return (
+      <>
+      <Panel title="Expected evidence" description="Documents expected for this workflow based on the current record.">
+        <div className="checklist">
+          {expected.map(item => <div className="task" key={item.kind}>
+            <div><div className="task-label"><b>{item.kind}</b>{item.required && <span className="micro-label">Required</span>}</div><p className="hint">{item.note}</p></div>
+            <Status type={item.present ? "ready" : item.required ? "blocked" : "neutral"}>{item.present ? "Recorded" : item.required ? "Missing" : "Optional"}</Status>
+          </div>)}
+        </div>
+        <p className="hint">Based on evidence type labels and asset valuation links, not a definitive legal document list.</p>
+      </Panel>
       <Panel
         title="Evidence register"
         description="Record the documents and notes on file, then confirm each extract."
@@ -1125,6 +1223,7 @@ function App() {
           );
         })}
       </Panel>
+      </>
     );
   }
   function signatures() {
@@ -1273,6 +1372,8 @@ function App() {
                     kind: "specific",
                     instruction: "",
                     share: null,
+                    condition: "",
+                    substitute: "",
                   },
                 ],
               })
@@ -1376,6 +1477,8 @@ function App() {
                     pence: null,
                     date: "",
                     evidence: "",
+                    account: "",
+                    beneficiary: "",
                   },
                 ],
               })
@@ -1385,6 +1488,10 @@ function App() {
           </Button>
         }
       >
+        <div className="panel-tools">
+          <button className="btn" onClick={() => ledgerFileRef.current?.click()}><Upload size={16} /> Import ledger</button>
+          <input ref={ledgerFileRef} type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; importFile("ledger", file); }} />
+        </div>
         <div className="summary-strip">
           <div>
             <span>Realisation & receipts</span>
@@ -1506,6 +1613,27 @@ function App() {
       </Panel>
     );
   }
+  function activity() {
+    const labelsByKind: Record<Matter["history"][number]["kind"], string> = { created: "Created", edit: "Edited", approval: "Approval recorded", reopen: "Reopened", restore: "Previous edit restored" };
+    return (
+      <Panel
+        title="Activity log"
+        description="Revision history recorded in this browser. Not an audit-grade log."
+        action={<Button onClick={() => download(m.id + "-activity.csv", historyCsv(m), "text/csv;charset=utf-8")}><Download size={16} /> Download activity CSV</Button>}
+      >
+        {m.history.length ? [...m.history].reverse().map(h => (
+          <article className="activity-entry" key={h.id}>
+            <div className="record-head">
+              <h3>Revision {h.revision} · {labelsByKind[h.kind] ?? h.kind}</h3>
+              <span className="muted">{h.at && Number.isFinite(Date.parse(h.at)) ? new Date(h.at).toLocaleString("en-GB") : "Time not recorded"}</span>
+            </div>
+            <p>{h.summary}</p>
+            {h.changes.length > 0 && <ul className="change-list">{h.changes.map((c, i) => <li key={i}><b>{c.field}</b><span className="change-before">{c.before}</span><span aria-hidden="true">→</span><span className="change-after">{c.after}</span></li>)}</ul>}
+          </article>
+        )) : <Empty text="No activity recorded for this matter yet." />}
+      </Panel>
+    );
+  }
   function review() {
     return (
       <>
@@ -1568,7 +1696,7 @@ function App() {
         </Panel>
         <Panel
           title="Practitioner approval"
-          description="Record your review of this sample file. Changes require a new sign-off."
+          description="Record your review of this sample file. Approved revisions are locked until reopened."
         >
           <div className="fields">
             <Field
@@ -1584,9 +1712,11 @@ function App() {
             />
           </div>
           <p className="hint">
-            {blockers.length
-              ? "Complete the outstanding checks before recording approval."
-              : "Review any advisory items before recording approval."}
+            {accepted
+              ? "Approved revision is locked. Add a reviewer and rationale, then choose Reopen for edits to make changes."
+              : blockers.length
+                ? "Complete the outstanding checks before recording approval."
+                : "Review any advisory items before recording approval."}
           </p>
           <Button
             variant="primary"
@@ -1616,6 +1746,27 @@ function App() {
           >
             <Check size={16} /> Record demo approval
           </Button>
+          {accepted && (
+            <div className="reopen-box">
+              <h3>Reopen for edits</h3>
+              <p className="hint">Revision {m.revision} is approved and locked. Reopening creates a new revision. A new approval will be needed after edits.</p>
+              <Button
+                onClick={() => {
+                  try {
+                    const updated = reopen(m, reviewer, reason, new Date().toISOString());
+                    setMatters((old) => old.map((x) => (x.id === m.id ? updated : x)));
+                    setMessage("Matter reopened as revision " + updated.revision + ". Make edits, then record a new approval.");
+                    setReason("");
+                  } catch (e) {
+                    setMessage(String(e));
+                  }
+                }}
+                disabled={!reviewer.trim() || !reason.trim()}
+              >
+                <RotateCcw size={16} /> Reopen for edits
+              </Button>
+            </div>
+          )}
           {m.reviews.length > 0 && (
             <div className="history">
               <h3>Review history</h3>
@@ -1771,7 +1922,7 @@ function App() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
-            <label className="status-filter"><span className="sr-only">Filter matters by status</span><select value={matterStatus} onChange={e=>setMatterStatus(e.target.value)}><option value="all">All statuses</option><option value="blocked">Action required</option><option value="ready">Awaiting review</option><option value="approved">Demo approved</option></select></label>
+            <label className="status-filter"><span className="sr-only">Filter matters by status</span><select value={matterStatus} onChange={e=>setMatterStatus(e.target.value)}><option value="all">All statuses</option><option value="blocked">Action required</option><option value="ready">Awaiting review</option><option value="approved">Demo approved</option><option value="overdue">Overdue key dates</option><option value="evidence">Missing expected evidence</option></select></label>
             <div className="matter-items" ref={listRef}>
               {listed.map((x) => {
                 const I = moduleIcons[x.module];
@@ -1826,6 +1977,7 @@ function App() {
                 <div className="action-toolbar">
                 <button className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
                 <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
+                <button className="btn" onClick={()=>{setCloneTitle(m.title + " (copy)");setCloneOpen(true);}}><Copy size={16}/> Duplicate matter</button>
                 <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
                 <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
                   <FileText size={16} /> Open documents
@@ -1835,6 +1987,7 @@ function App() {
             <div role="status" className={message || restoreNotice ? "notice" : "sr-only"}>
               {message || restoreNotice}
             </div>
+            {accepted && <div className="notice lock-notice"><AlertCircle size={16} /><span>Revision {m.revision} is approved and locked. Reopen it from Review &amp; approval to make further edits.</span></div>}
             {showSources ? (
               <Panel
                 title="Legal source register"
@@ -1885,7 +2038,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
+                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === "Activity" ? (<History size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
@@ -1908,6 +2061,8 @@ function App() {
                             ? <Documents matter={m}/>
                             : tab === "Assist"
                             ? assist()
+                            : tab === "Activity"
+                            ? activity()
                             : m.module === "LPA"
                               ? signatures()
                               : m.module === "Wills"
@@ -1930,6 +2085,17 @@ function App() {
       {createOpen && <Modal title="New fictional matter" close={()=>setCreateOpen(false)}><p className="hint">Create a blank practice case. Never enter real names or identifying information.</p><form onSubmit={e=>{e.preventDefault(); if(createTitle.trim()) createMatter();}}><div className="fields"><Field label="Fictional matter name" value={createTitle} onChange={setCreateTitle} autoFocus/><label className="field"><span>Workflow template</span><select value={createType} onChange={e=>setCreateType(e.target.value)}>{fixtures.filter((x,i,a)=>a.findIndex(y=>y.module===x.module&&(x.module!=="LPA"||y.lpaType===x.lpaType))===i).map(x=><option key={x.id} value={x.id}>{labels[x.module]}{x.module==="LPA"?" · "+x.lpaType:""}</option>)}</select></label></div><div className="dialog-actions"><button type="button" className="btn" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit" className="btn primary" disabled={!createTitle.trim()}>Create fictional matter</button></div></form></Modal>}
       {deleteOpen && <Modal title="Delete fictional matter?" close={()=>setDeleteOpen(false)}><p>Remove <strong>{m.title}</strong> ({m.id}) and its saved edits from this browser? This cannot be undone. Export a backup from Practice overview first if you need a copy.</p><div className="dialog-actions"><button className="btn" onClick={()=>setDeleteOpen(false)}>Cancel</button><button className="btn danger" onClick={deleteMatter}>Delete matter</button></div></Modal>}
       {resetOpen && <Modal title="Reset demonstration?" close={()=>setResetOpen(false)}><p>All current edits, new fictional matters and demo approvals will be discarded. Export any draft you want to keep first.</p><div className="dialog-actions"><button className="btn" onClick={()=>setResetOpen(false)}>Cancel</button><button className="btn danger" onClick={reset}>Reset all fictional data</button></div></Modal>}
+      {searchOpen && <Modal title="Search workspace" close={()=>{setSearchOpen(false);setGlobalQuery("");}}>
+        <label className="search global-search"><Search size={17}/><input aria-label="Search all matters and records" placeholder="Search matters, people, evidence and records" value={globalQuery} autoFocus data-autofocus onChange={e=>setGlobalQuery(e.target.value)}/></label>
+        <p className="hint">Type at least 2 characters. Searches fictional records and findings saved in this browser.</p>
+        <div className="search-results">
+          {globalResults.map((res,i)=><button key={res.matterId+res.section+res.label+i} className="search-result" onClick={()=>goToResult(res)}><span className="micro-label">{res.matterId} · {res.section}</span><strong>{res.label}</strong><span className="muted">{res.matterTitle} — {res.detail}</span></button>)}
+          {globalQuery.trim().length>=2 && !globalResults.length && <Empty text="No matching records."/>}
+        </div>
+      </Modal>}
+      {cloneOpen && <Modal title="Duplicate fictional matter" close={()=>setCloneOpen(false)}><p className="hint">Creates a new fictional copy at revision 0 with no approvals or review history. Records and key dates are copied as a starting point.</p><form onSubmit={e=>{e.preventDefault(); duplicateMatter();}}><div className="fields"><Field label="New matter name" value={cloneTitle} onChange={setCloneTitle} autoFocus/></div><div className="dialog-actions"><button type="button" className="btn" onClick={()=>setCloneOpen(false)}>Cancel</button><button type="submit" className="btn primary" disabled={!cloneTitle.trim()}>Create duplicate</button></div></form></Modal>}
+      {chaserOpen && <Modal title="Chaser letters" close={()=>setChaserOpen("")}><div className="letter-preview"><pre>{chaserOpen}</pre></div><div className="dialog-actions"><button className="btn" onClick={()=>setChaserOpen("")}>Close</button><button className="btn primary" onClick={()=>download(m.id+"-chaser-letters.txt",chaserOpen,"text/plain;charset=utf-8")}><Download size={16}/> Download letters (.txt)</button></div></Modal>}
+      {importState && <Modal title={importState.title} close={()=>setImportState(null)}><p>{importState.imported ? importState.imported + " record(s) added in a new revision." : "No records were added."}</p>{importState.errors.length>0 && <div><p className="hint">{importState.errors.length} issue(s) found:</p><ul className="import-errors">{importState.errors.map((err,i)=><li key={i}>{err}</li>)}</ul></div>}<p className="hint">{importState.title === "Asset import" ? "CSV header: Description, Holder, Type, Ownership, Share %, Value GBP, Valuation date, Evidence ID. JSON records use label, holder, liability, ownership, sharePct, pence, date and evidence." : "CSV header: Description, Type, Date, Amount GBP, Evidence, Account, Beneficiary. JSON records use description, kind, date, pence, evidence, account and beneficiary."}</p><div className="dialog-actions"><button className="btn primary" onClick={()=>setImportState(null)}>Close</button></div></Modal>}
     </div>
   );
 }

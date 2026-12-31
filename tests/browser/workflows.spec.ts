@@ -26,7 +26,7 @@ test("probate evidence, inventory, export and blocked approval", async ({
   await page.getByRole("button", { name: "Download JSON (.json)" }).click();
   expect((await download).suggestedFilename()).toBe("EP-003-matter-data.json");
 });
-test("testate approval invalidated by edit", async ({ page }) => {
+test("testate approval locks edits until reopened", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Eleanor Vale estate/ }).click();
   await page.getByRole("button", { name: /Review & approval/ }).click();
@@ -37,12 +37,25 @@ test("testate approval invalidated by edit", async ({ page }) => {
   await expect(
     page.getByText("Demo practitioner approval recorded."),
   ).toBeVisible();
+  await expect(page.locator(".lock-notice")).toBeVisible();
   await page.getByRole("button", { name: "Overview", exact: true }).click();
-  await page
-    .getByLabel("Matter notes (fictional only)")
-    .fill("Changed synthetic detail");
+  const notes = page.getByLabel("Matter notes (fictional only)");
+  await notes.fill("Changed synthetic detail");
+  await expect(notes).toHaveValue("");
+  await expect(page.getByText(/approved and locked/).first()).toBeVisible();
+  await page.getByRole("button", { name: /Review & approval/ }).click();
+  await expect(page.getByRole("heading", { name: "Reopen for edits" })).toBeVisible();
+  await page.getByLabel("Review rationale").fill("Reopen to correct the file");
+  await page.getByRole("button", { name: "Reopen for edits" }).click();
+  await expect(page.getByText(/Matter reopened as revision/)).toBeVisible();
+  await expect(page.getByText("Superseded")).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await notes.fill("Changed synthetic detail");
+  await expect(notes).toHaveValue("Changed synthetic detail");
   await page.getByRole("button", { name: /Review & approval/ }).click();
   await expect(page.getByText("Superseded")).toBeVisible();
+  await page.getByLabel("Review rationale").fill("Review completed after reopening");
+  await expect(page.getByRole("button", { name: "Record demo approval" })).toBeEnabled();
 });
 test("LPA and accounts show actionable findings", async ({ page }) => {
   await page.goto("/");
@@ -470,8 +483,17 @@ test("will and estate accounts checks can be completed and then reopen after edi
   await page.getByLabel("Review rationale").fill("Instructions and checks reviewed on sample file.");
   await expect(page.getByRole("button",{name:"Record demo approval"})).toBeEnabled();
   await page.getByRole("button",{name:"Record demo approval"}).click();
+  await expect(page.getByText("Demo practitioner approval recorded.")).toBeVisible();
   await page.getByRole("button",{name:"Instructions",exact:true}).click();
-  await page.getByLabel("Other drafting instructions").fill("Changed instructions");
+  const other=page.getByLabel("Other drafting instructions");
+  await other.fill("Changed instructions");
+  await expect(other).toHaveValue("");
+  await page.getByRole("button",{name:/Review & approval/}).click();
+  await page.getByLabel("Review rationale").fill("Reopen to update instructions");
+  await page.getByRole("button",{name:"Reopen for edits"}).click();
+  await page.getByRole("button",{name:"Instructions",exact:true}).click();
+  await other.fill("Changed instructions");
+  await expect(other).toHaveValue("Changed instructions");
   await page.getByRole("button",{name:/Review & approval/}).click();
   await expect(page.getByText("Superseded")).toBeVisible();
   await expect(page.getByRole("button",{name:"Record demo approval"})).toBeDisabled();
@@ -483,4 +505,59 @@ test("will and estate accounts checks can be completed and then reopen after edi
   await page.getByRole("button",{name:/Review & approval/}).click();
   await page.getByLabel("Review rationale").fill("Sample balance reconciled.");
   await expect(page.getByRole("button",{name:"Record demo approval"})).toBeEnabled();
+});
+
+test("v0.7 workspace tools support key dates, imports, chasers, activity, global search and duplication",async({page})=>{
+  await page.goto("/");
+  await expect(page.getByRole("heading",{name:"Mabel Rowan estate"})).toBeVisible();
+  await page.getByRole("button",{name:"Evidence",exact:true}).click();
+  const expected=page.locator(".panel").filter({has:page.getByRole("heading",{name:"Expected evidence"})});
+  await expect(expected).toBeVisible();
+  await expect(expected.getByText("Missing").first()).toBeVisible();
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
+  await page.getByRole("button",{name:"Add key date"}).click();
+  const added=page.locator(".key-date").last();
+  await added.getByLabel("Key date",{exact:true}).fill("Fictional limitation date");
+  await added.getByLabel("Due date").fill("2020-01-01");
+  await expect(added.getByText(/Overdue by \d+ days?/)).toBeVisible();
+  await page.getByLabel("Filter matters by status").selectOption("overdue");
+  await expect(page.getByRole("button",{name:/Mabel Rowan estate/})).toBeVisible();
+  await page.getByLabel("Filter matters by status").selectOption("all");
+  await page.getByRole("button",{name:"Inventory",exact:true}).click();
+  await page.locator('input[type="file"]').setInputFiles({name:"assets.csv",mimeType:"text/csv",buffer:Buffer.from("Description,Holder,Type,Ownership,Share %,Value GBP,Valuation date,Evidence ID\nFictional imported brooch,Family (fictional),Asset,sole,,100.00,2026-12-01,\n")});
+  await expect(page.getByRole("dialog",{name:"Asset import"})).toBeVisible();
+  await expect(page.getByText("1 record(s) added in a new revision.")).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Fictional imported brooch"})).toBeVisible();
+  await page.getByRole("button",{name:/Chaser letters/}).click();
+  await expect(page.getByRole("dialog",{name:"Chaser letters"})).toBeVisible();
+  await expect(page.locator(".letter-preview pre")).toContainText("CHASER LETTERS");
+  const chasers=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download letters (.txt)"}).click();
+  expect((await chasers).suggestedFilename()).toBe("EP-003-chaser-letters.txt");
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.getByRole("button",{name:"Activity",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Activity log"})).toBeVisible();
+  await expect(page.locator(".activity-entry").first()).toContainText("Revision");
+  await expect(page.locator(".activity-entry").first().locator(".change-list")).toContainText("Assets & liabilities");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog",{name:"Search workspace"})).toBeVisible();
+  await page.getByLabel("Search all matters and records").fill("Harbour at Dusk");
+  await page.locator(".search-result").filter({hasText:"Harbour at Dusk"}).first().click();
+  await expect(page.getByRole("heading",{name:"Nora Lake · will instructions"})).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".record.highlight-record")).toBeVisible();
+  await page.getByRole("button",{name:"Duplicate matter"}).click();
+  await expect(page.getByRole("dialog",{name:"Duplicate fictional matter"})).toBeVisible();
+  await page.getByLabel("New matter name").fill("Lake copy (fictional)");
+  await page.getByRole("button",{name:"Create duplicate"}).click();
+  await expect(page.getByRole("heading",{name:"Lake copy (fictional)"})).toBeVisible();
+  await expect(page.getByText(/Fictional matter duplicated as EP-009/)).toBeVisible();
+  await page.getByRole("button",{name:/Vale estate · accounts/}).click();
+  await page.getByRole("button",{name:"Ledger",exact:true}).click();
+  await page.locator('input[type="file"]').setInputFiles({name:"ledger.csv",mimeType:"text/csv",buffer:Buffer.from("Description,Type,Date,Amount GBP,Evidence,Account,Beneficiary\nFictional refund,receipt,2026-12-01,10.00,,,\n")});
+  await expect(page.getByRole("dialog",{name:"Ledger import"})).toBeVisible();
+  await expect(page.getByText("1 record(s) added in a new revision.")).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Fictional refund"})).toBeVisible();
 });
