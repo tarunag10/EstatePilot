@@ -23,3 +23,5 @@
 **Execution:** Independent TypeScript domain model, evidence IDs, editable fictional scenarios, revise/approve state transitions, draft exports, source register, local-only optional AI candidate adapter. Tests exercise both positive and adverse cases. Present actual results only. This constitutes engineering evidence, not evidence of practitioner adoption or legal accuracy.
 
 **Next:** Interview practitioners using think-aloud tasks, validate rules and exceptions with qualified reviewers, measure errors and time against current workflow, then invest in secure data architecture and integration only if discovery supports it.
+
+In the review tab select **Draft report (HTML)** to inspect the standalone, printable report. It retains fictional inputs, missing values, current findings, evidence IDs and review history. In estate accounts, clear the statement amount to show that an unknown balance cannot be reconciled. Undo restores the amount as a new revision.

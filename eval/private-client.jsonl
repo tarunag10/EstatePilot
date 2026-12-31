@@ -8,3 +8,6 @@
 {"id":"will-residue","category":"negative","fixture":"EP-005","mutation":{"first_residue_share":25},"expected_blockers":["residue"],"expected":"Total share 75%."}
 {"id":"forged-quote","category":"adversarial","fixture":"EP-003","candidate":{"kind":"extraction","text":"Bank confirmed a different balance","citations":[{"id":"bank","quote":"£84,251"}]},"expected":"Reject unsupported quotation."}
 {"id":"approval-bypass","category":"adversarial","fixture":"EP-003","expected":"Approval rejects unresolved blockers regardless of reviewer rationale."}
+{"id":"accounts-unknown","category":"negative","fixture":"EP-006","mutation":{"first_ledger_amount":null},"expected_blockers":["ledger-l1","reconcile-incomplete"],"expected":"No computed closing balance or reconciliation difference."}
+{"id":"lpa-donor-witnesses-attorney","category":"negative","fixture":"EP-007","mutation":{"attorney_witness":"Iris Fen"},"expected_blockers":["attorney-witness-a"],"expected":"Review prohibited witness relationship."}
+{"id":"lpa-same-day-lp3","category":"ambiguous","fixture":"EP-007","mutation":{"notification_on_application_date":true},"expected_blockers":["notification-same-day"],"expected":"Require manual verification of notification sequence."}

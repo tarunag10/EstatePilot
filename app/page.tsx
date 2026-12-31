@@ -40,6 +40,7 @@ import { Portfolio, Modal, EvidenceInspector, MatterVisual, labels } from "./wor
 import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, type ReviewFilter } from "../lib/workspace";
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
+import { exportReport } from "../lib/report";
 import {
   type Matter,
   type Module,
@@ -63,6 +64,7 @@ import {
   ledgerCsv,
   sources,
   validDate,
+  confirmedEvidence,
 } from "../lib/domain";
 const moduleIcons = {
   Probate: Landmark,
@@ -283,6 +285,7 @@ function App() {
   const [resetOpen, setResetOpen] = useState(false);
   const [undo, setUndo] = useState<Record<string, Matter>>({});
   const [matterStatus, setMatterStatus] = useState("all");
+  const [formEpoch, setFormEpoch] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
@@ -384,6 +387,7 @@ function App() {
     }
   };
   const reset = () => {
+    setFormEpoch(v=>v+1);
     setMatters(copySeed());
     setUndo({});
     setResetOpen(false);
@@ -421,6 +425,7 @@ function App() {
     if (!previous) return;
     setMatters(old=>old.map(x=>x.id===m.id?undoMatter(x,previous):x));
     setUndo(old=>{const next={...old}; delete next[m.id]; return next;});
+    setFormEpoch(v=>v+1);
     setDraft(""); setMessage("Previous edit restored as a new revision. Approval remains superseded.");
   }
   function evidenceField(value: string, change: (s: string) => void) {
@@ -789,6 +794,12 @@ function App() {
                       {evidenceField(m.notificationEvidence, (v) =>
                         update({ notificationEvidence: v }),
                       )}
+                      {m.notificationDate && m.signers.some(s=>s.role==="applicant" && s.date===m.notificationDate) && (
+                        <label className="task-label">
+                          <input type="checkbox" checked={m.notificationOrderConfirmed} onChange={e=>update({notificationOrderConfirmed:e.target.checked})}/>
+                          Practitioner verified LP3 was sent before same-day registration signature
+                        </label>
+                      )}
                     </>
                   )}
                   <Field
@@ -1042,7 +1053,7 @@ function App() {
                 <label className="task-label">
                   <input
                     type="checkbox"
-                    disabled={!e.confirmed && (!e.excerpt.trim() || !validDate(e.date))}
+                    disabled={!e.confirmed && !confirmedEvidence({...e,confirmed:true})}
                     checked={e.confirmed}
                     onChange={(v) => change({ confirmed: v.target.checked })}
                   />{" "}
@@ -1293,7 +1304,7 @@ function App() {
                     id: uid(),
                     description: "",
                     kind: "receipt",
-                    pence: 0,
+                    pence: null,
                     date: "",
                     evidence: "",
                   },
@@ -1308,11 +1319,11 @@ function App() {
         <div className="summary-strip">
           <div>
             <span>Realisation & receipts</span>
-            <b>{money(r.realisations + r.receipts)}</b>
+            <b>{money(r.realisations===null||r.receipts===null?null:r.realisations+r.receipts)}</b>
           </div>
           <div>
             <span>Expenses & distributions</span>
-            <b>{money(r.expenses + r.distributions)}</b>
+            <b>{money(r.expenses===null||r.distributions===null?null:r.expenses+r.distributions)}</b>
           </div>
           <div>
             <span>Book balance</span>
@@ -1320,19 +1331,20 @@ function App() {
           </div>
           <div>
             <span>Difference</span>
-            <b className={r.difference ? "error" : ""}>{money(r.difference)}</b>
+            <b className={r.difference === null || r.difference !== 0 ? "error" : ""}>{money(r.difference)}</b>
           </div>
         </div>
+        {r.balance===null || r.difference===null ? <p className="hint error">Reconciliation unavailable until all amounts and balances are recorded accurately. Unknown values are not zero.</p> : null}
         <div className="fields">
           <Amount
             label="Opening cash (GBP)"
             pence={m.openingPence}
-            onChange={(v) => update({ openingPence: v ?? -1 })}
+            onChange={(v) => update({ openingPence: v })}
           />
           <Amount
             label="Statement closing cash (GBP)"
             pence={m.statementPence}
-            onChange={(v) => update({ statementPence: v ?? -1 })}
+            onChange={(v) => update({ statementPence: v })}
           />
         </div>
         {m.ledger.map((l) => {
@@ -1369,7 +1381,7 @@ function App() {
                 <Amount
                   label="Amount (GBP)"
                   pence={l.pence}
-                  onChange={(v) => change({ pence: v ?? -1 })}
+                  onChange={(v) => change({ pence: v })}
                 />
                 <Field
                   label="Transaction date"
@@ -1431,7 +1443,9 @@ function App() {
         <Panel
           title="Readiness findings"
           description="Computed from current records. Source links are official guidance, not automated legal conclusions."
+          action={<Button onClick={()=>download(m.id+"-draft-report.html",exportReport(m),"text/html;charset=utf-8")}><Download size={16}/> Draft report (HTML)</Button>}
         >
+          <p className="hint">Open the draft report in a browser or print it to PDF. It contains current records, findings, evidence references and review history, not prescribed forms.</p>
           <div className="review-summary">
             <Status type={blockers.length ? "blocked" : "ready"}>
               {blockers.length} blockers
@@ -1812,7 +1826,7 @@ function App() {
                     </button>
                   ))}
                 </nav>
-                <div className="tab-content" key={m.id + "-" + tab}>
+                <div className="tab-content" key={m.id + "-" + tab + "-" + formEpoch}>
                   {tab === "Overview"
                     ? overview()
                     : tab === "People"

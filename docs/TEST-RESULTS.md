@@ -46,3 +46,20 @@ The first redesigned overview scan flagged insufficient contrast on the matter I
 | Visual and interaction QA | Before/after desktop, probate and LPA overview, signing checks, evidence inspector, mobile portfolio and compact register; semantic headers and keyboard action tested |
 
 Initial compact-width regression exposed 12px toolbar overflow at 320px; fixed the narrow repository control while retaining its accessible name. Manual visual check found a compressed summary at 390px; corrected flex sizing, added a regression assertion and reran the entire suite. This is an actual local Chromium result, not cross-browser certification, full WCAG conformance, or practitioner validation. No legal logic or production services changed; fictional data only.
+
+## v0.4 verification review — 31 December 2026
+
+| Check | Observed local result |
+| --- | --- |
+| ESLint | Pass |
+| TypeScript | Pass |
+| Node domain, integration, report and executable evaluation tests | 53/53 pass, including 13 curated JSONL scenarios |
+| Next.js production static build | Pass |
+| Playwright Chromium | 18/18 pass on production export (41.4 seconds) |
+| Selected axe checks | Zero violations across tested overview, portfolio, dialog, LPA signing/review, evidence, accounts ledger, wills and trusts overview/review |
+| Responsive layouts | 320, 390, 768, 1024 and 1440 CSS pixel widths; no document-level horizontal overflow in tested states |
+| Export integrity | All five module HTML reports downloaded and content checked; exact-money, escaping, CSV and JSON regression tests |
+
+Audit corrected partial cash calculations when amounts are unknown, stale amount fields after undo, several LPA witness/role and notification conflicts, missing/wrong evidence types and stale check/approval paths. An initial new evaluation assertion incorrectly expected an empty list for a forged quotation; corrected it to expect the existing explicit validation error and reran all unit tests. The printable report is a self-contained draft, not an official form or full STEP estate account.
+
+The browser run uses the isolated local Chromium described above. No new dependency, external model call or private data. Local QA and the GitHub Actions workflow do not certify legal accuracy, full WCAG conformance, production fitness, product-market fit, or LEAP endorsement. See [workflow alignment](RECRUITER-VALIDATION.md).
