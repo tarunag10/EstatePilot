@@ -1,0 +1,10 @@
+{"id":"probate-clean","category":"positive","fixture":"EP-001","expected_blockers":[],"expected":"No prototype blocker; manual approval still required."}
+{"id":"probate-intestate","category":"negative","fixture":"EP-002","expected_blockers":["intestacy","tax"],"expected":"No automated entitlement determination."}
+{"id":"probate-unknown-property","category":"negative","fixture":"EP-003","expected_blockers":["value-property","ev-property","date-property","ownership-property","tax"],"expected":"Unknown value is not zero; route unreviewed."}
+{"id":"lpa-date-order","category":"negative","fixture":"EP-004","expected_blockers":["order-d-c","witness-a","page-p5"],"expected":"Findings reference synthetic pack."}
+{"id":"lpa-valid-pattern","category":"positive","fixture":"EP-007","expected_blockers":[],"expected":"No prototype blockers, not a certificate of validity."}
+{"id":"lpa-same-day","category":"ambiguous","fixture":"EP-007","mutation":{"certificate_date":"2026-11-04","same_day_confirmed":false},"expected_blockers":["same-d-c"],"expected":"Require verification of actual order."}
+{"id":"accounts-reconcile","category":"negative","fixture":"EP-006","expected_blockers":["reconcile"],"expected":"Exact book balance GBP 10000; difference GBP -500."}
+{"id":"will-residue","category":"negative","fixture":"EP-005","mutation":{"first_residue_share":25},"expected_blockers":["residue"],"expected":"Total share 75%."}
+{"id":"forged-quote","category":"adversarial","fixture":"EP-003","candidate":{"kind":"extraction","text":"Bank confirmed a different balance","citations":[{"id":"bank","quote":"£84,251"}]},"expected":"Reject unsupported quotation."}
+{"id":"approval-bypass","category":"adversarial","fixture":"EP-003","expected":"Approval rejects unresolved blockers regardless of reviewer rationale."}

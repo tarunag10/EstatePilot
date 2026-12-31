@@ -1,0 +1,25 @@
+# Three-minute demonstration script
+
+**0:00–0:20 — Set the scene.** “EstatePilot is a private-client research prototype. It shows how a solicitor can turn a matter file into a structured review pack, not how AI can make legal decisions. Everything here is fictional.”
+
+**0:20–1:00 — Probate.** Open Mabel Rowan: outstanding property valuation, ownership and IHT route. Open Inventory, show the date and evidence fields, generate a draft request to the fictional surveyor. Explain unknown values are not zero; displayed net is not the probate or tax value. Open findings and follow official source and evidence links. Approval is disabled while blockers remain.
+
+**1:00–1:40 — LPA.** Open Iris Fen LP1F, Signing checks. Show donor date after certificate provider date, missing witness and unconfirmed section. Open Review and show deterministic conflict. Explain same-day ambiguity and professional judgement; not a validity opinion. Point out clean LP1H comparison.
+
+**1:40–2:15 — Human control.** Open Eleanor testate case, Review, enter fictional rationale, record demo approval. Change a matter note, then show superseded approval. Explain evidence-bound state transitions.
+
+**2:15–2:40 — Breadth.** Open estate accounts, show recorded £500 difference and change fictional statement to £10,000; preview CSV. Briefly show wills relationships and residue or trust checklist.
+
+**2:40–3:00 — Product thinking.** Explain scoped MVP, source register, deterministic rules versus optional AI, test evidence and known limitations. Ask the practitioner which error types or review steps actually cause most rework.
+
+## Product case study for a LegalTech PM interview
+
+**Context:** My legal practice includes private client work and I have built legal automation tools. I wanted to demonstrate translating practitioner processes into product requirements and a technically credible review workflow, rather than merely a generic AI chat.
+
+**Discovery:** Reviewed public HMCTS/HMRC/OPG guidance, relevant statutes and vendor product descriptions. No customer discovery or ROI measurement yet. Identified three hypotheses: missing information is expensive; deterministic checks can catch objectively observable discrepancies; reviewers want provenance and control.
+
+**Product decisions:** Prioritised probate and LPAs because they combine evidence, structured data, sequential requirements and human decision boundaries. Differentiated checklist completeness from legal validity. Deferred tax engines and autonomous filing, chose no-key synthetic demo and exact pence. Competitors already offer broad estates functionality; this explores a review layer.
+
+**Execution:** Independent TypeScript domain model, evidence IDs, editable fictional scenarios, revise/approve state transitions, draft exports, source register, local-only optional AI candidate adapter. Tests exercise both positive and adverse cases. Present actual results only. This constitutes engineering evidence, not evidence of practitioner adoption or legal accuracy.
+
+**Next:** Interview practitioners using think-aloud tasks, validate rules and exceptions with qualified reviewers, measure errors and time against current workflow, then invest in secure data architecture and integration only if discovery supports it.

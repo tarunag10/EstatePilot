@@ -1,0 +1,11 @@
+# Roadmap and limitations
+
+**Now (research release):** testate/intestate/complex estate inventories, manual IHT route, LPA date preflight, simulated approval, simplified wills instructions, accounts and trust registers, evidence-linked offline assistance, curated fixtures.
+
+**Next (supervised discovery):** practitioner interviews; map full variants of probate applications, grants with will annexed, renunciation, non-standard/signing-by-direction LPAs, joint attorney applications, applicable form versions and continuation sheets; formal rule review; build independent gold set. Improve party/evidence consistency and edge cases with reviewers.
+
+**Then (prototype hardening):** authentic document ingestion and exact page/offset provenance, secure DOCX export, file hashes and signed revision approvals; database-backed version history, role checks, tenant isolation, secure network model adapters, fully validated trust/IHT workflow, accounting journals and opening/closing schedules. Integrations only with owners' consent.
+
+**Pilot only after approval:** security and privacy review, DPIA/retention controls, insurance and risk review, practitioner validation, independent accessibility/usability review, incident and support procedures. Measure outcomes; no claim of readiness today.
+
+Limitations: no actual file ingest/OCR, exhaustive mandatory form field/version engine, complete tax reporting or valuation rules, entitlement calculator, full grant application or filing, will document, STEP-account schedules, financial journal, trust registration or E-signature. User edits are session-local; approval is a simulated control, not audit-grade. Dates do not establish actual signing chronology. No real practitioner observations or accuracy benchmark. Money uses exact integers within bounded individual amounts; no currency conversion, interest, IHT or capital/income accounting. Only fictional scenarios are suitable for this release.

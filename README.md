@@ -1,2 +1,69 @@
 # EstatePilot
-Private client LegalTech research prototype for England and Wales: probate readiness, LPA preflight, wills, estate accounts and trusts. Fictional data only.
+
+**Evidence-led private client workflow prototype for England and Wales**
+Created by Tarun Agarwal / CodeCounsel for practitioner discovery, product demonstrations and recruitment assessment.
+
+EstatePilot converts fictional client files into a structured workspace, links records to evidence, surfaces objectively detectable gaps and reserves decisions for a human practitioner. It does not replace practice management software or give legal advice.
+
+## Run the demonstration
+
+Requires Node.js 24 and npm.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. The opening matter is an estate with a missing property valuation and unresolved tax reporting. Select other fictional matters from the sidebar. The browser holds edits only for the session; **Reset synthetic data** restores fixtures. Do not enter real client or personal information.
+
+## Demonstration scope
+
+| Workflow | Demonstrated |
+| --- | --- |
+| Probate readiness | Testate/intestate scenarios; people, death certificate/will register, editable asset and liability inventory, ownership and date/evidence flags, practitioner IHT route record, draft valuation letters, review gates and history |
+| LPA preflight | LP1F and LP1H; people and signers, date sequencing, same-day ambiguity, witness conflicts, manually confirmed section/page checklist, notification/registration tracking, human approval |
+| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; JSON instructions export, no will drafting |
+| Estate accounts | Exact integer-pence ledger with cash reconciliation and CSV draft export |
+| Trusts | Basic people and asset register with dated evidence and administrative checkpoints |
+| Assistance | Offline exact-extract and proposed-action preview; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
+
+No live form submission, document OCR, client records, authentication, durable audit trail, tax calculation, determination of legal validity or capacity. The approval button records a **fictional** reviewer decision for the current in-memory revision only; it is not an identity check or an electronic signature.
+
+## Verification
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+See [actual test results](docs/TEST-RESULTS.md). CI is configured to run these checks; configuration alone does not indicate a successful remote run.
+
+## Optional AI adapter
+
+The public application is static and performs no external AI calls. To experiment locally:
+
+```bash
+npm run assist -- EP-003
+# Optional only, with an authorised OpenAI-compatible base URL and API key
+npm run assist -- EP-003 --provider
+```
+
+Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL or DeepSeek API base URL), ESTATEPILOT_AI_MODEL and ESTATEPILOT_AI_KEY in your environment. HTTPS or loopback HTTP only. No real provider used in baseline tests. Output is untrusted draft text; exact quote/ID validation is a guard, not a semantic proof or legal accuracy test. Never upload real data. No credential is included.
+
+## Product and engineering documentation
+
+- [Product requirements, personas, journeys, backlog and metrics](docs/PRD.md)
+- [Research and dated legal source register](docs/SOURCES.md)
+- [Competitor assessment and practitioner interview guide](docs/DISCOVERY.md)
+- [Reuse and architecture](docs/ARCHITECTURE.md)
+- [Evaluation dataset](eval/README.md)
+- [Roadmap and known limitations](docs/ROADMAP.md)
+- [3-minute demo and interview case study](docs/DEMO.md)
+
+## Licence
+
+[EstatePilot Source-Available Evaluation Licence](LICENSE). The original code is available to view and run locally for evaluation and recruitment assessment; no general commercial reuse or redistribution grant. This is a bespoke source-available licence, not an OSI-approved open-source licence. Public visibility does not technically prevent reading, copying or forking, and GitHub's terms and applicable law still apply. Third-party dependencies retain their own terms.
