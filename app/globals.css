@@ -400,6 +400,11 @@ footer { color:var(--muted); font-size:11.5px; line-height:1.55; margin-top:28px
   .matter-list { padding-inline:12px; }
   .metric strong { font-size:19px; }
 }
+.error-screen { max-width:560px; margin:0 auto; padding:56px 20px; display:grid; gap:12px; justify-items:start; }
+.error-screen h1 { font-size:clamp(26px,4vw,34px); }
+.error-screen p { color:var(--muted); max-width:52ch; }
+.error-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.error-actions .btn { text-decoration:none; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 }

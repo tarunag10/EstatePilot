@@ -10,7 +10,10 @@ export function Modal({ title, children, close }: { title: string; children: Rea
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
+    if (d && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     return () => { if (d?.open) d.close(); };
   }, []);
   return <dialog className="ep-dialog" aria-label={title} ref={ref} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget) close();}}>
