@@ -223,6 +223,24 @@ test("practice backup exports and imports validated fictional matters", async ({
   await page.locator('input[type="file"]').setInputFiles({name: "bad.json", mimeType: "application/json", buffer: Buffer.from("not a workspace")});
   await expect(page.getByRole("status").filter({hasText: "not a valid EstatePilot workspace"})).toBeVisible();
 });
+test("amount input allows partial typing, flags invalid values, and keeps exact pence", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Vale estate · accounts/ }).click();
+  await page.getByRole("button", { name: "Ledger", exact: true }).click();
+  const statement = page.getByLabel("Statement closing cash (GBP)");
+  await statement.fill("10000.");
+  await expect(page.getByText("Use a non-negative amount, up to two decimal places.")).toHaveCount(0);
+  await statement.pressSequentially("50");
+  await expect(page.getByText("-£0.50", { exact: true })).toBeVisible();
+  await statement.fill("10000.555");
+  await expect(page.getByText("Use a non-negative amount, up to two decimal places.")).toBeVisible();
+  await expect(statement).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/Reconciliation unavailable until/)).toBeVisible();
+  await statement.fill("10000");
+  await expect(page.getByText("£0.00", { exact: true })).toBeVisible();
+  await expect(page.getByText("Use a non-negative amount, up to two decimal places.")).toHaveCount(0);
+  await expect(statement).toHaveAttribute("aria-invalid", "false");
+});
 test("portfolio and evidence dialog accessibility scan",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:"Practice overview"}).click();

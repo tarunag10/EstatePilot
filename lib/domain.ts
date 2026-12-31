@@ -185,6 +185,12 @@ function safeSum(values: number[]): number | null {
   const n = values.reduce((sum, value) => sum + BigInt(value), BigInt(0));
   return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(n) : null;
 }
+// Add optional amounts without losing precision. Any unknown value makes the
+// subtotal unknown, so an incomplete list is never shown as a wrong total.
+export function sumPence(...values: (number | null | undefined)[]): number | null {
+  if (values.some((value) => !validAmount(value ?? null))) return null;
+  return safeSum(values as number[]);
+}
 export function confirmedEvidence(e: Evidence): boolean {
   return !!(e.confirmed && e.title.trim() && e.excerpt.trim() && validDate(e.date));
 }
@@ -796,7 +802,15 @@ export function approved(m: Matter) {
   );
 }
 export function revise(m: Matter, patch: Partial<Matter>): Matter {
-  const next = { ...m, ...patch, revision: m.revision + 1, reviews: m.reviews };
+  // Identity, module, revision number and review history are never client-editable.
+  const next = {
+    ...m,
+    ...patch,
+    id: m.id,
+    module: m.module,
+    revision: m.revision + 1,
+    reviews: m.reviews,
+  };
   // Changing a checkpoint's evidence link requires the practitioner to reconfirm it.
   if (patch.checks) next.checks = next.checks.map(c=>m.checks.some(old=>old.id===c.id && old.evidence!==c.evidence) ? {...c,done:false}:c);
   if (patch.pages) next.pages = next.pages.map(c=>m.pages.some(old=>old.id===c.id && old.evidence!==c.evidence) ? {...c,done:false}:c);
