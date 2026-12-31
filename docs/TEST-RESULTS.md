@@ -78,3 +78,19 @@ The browser run uses the isolated local Chromium described above. No new depende
 | End-to-end workflow | Corrected an LPA signing scenario and completed manual review; completed and reopened will review after editing instructions; reconciled estate accounts; reports previewed and downloaded for every module |
 
 The old generic export button downloaded JSON, which was ambiguous; Documents now distinguishes readable document formats from JSON data. Will generation is an illustrative, deterministic template with explicit unsettled terms and unsigned execution blocks. No complete or validated will precedent, tax advice, prescribed forms, legal validity decision or live-client handling. Word package structure was validated; it was not opened in desktop Microsoft Word. Desktop document preview visually inspected; responsive and selected automated accessibility tests passed, not a full accessibility or cross-browser certification. Public documentation is product-neutral. No commercial claims or practitioner adoption metrics are asserted.
+
+## v0.6 production-readiness hardening — 31 December 2026
+
+Local clean worktree, Ubuntu 24.04, Node v24.22.1, npm 11.19.1, Next 16.5.3. No real client material, provider spend or live model calls.
+
+| Check | Observed local result |
+| --- | --- |
+| npm run verify | Passed: ESLint, TypeScript, 64/64 Node tests, Next.js static export (routes `/`, `/_not-found`, `/icon.svg`) |
+| Node tests | 64/64 passed, including storage validation and sanitization, exact subtotal arithmetic, protected revision fields, existing domain and evaluation tests |
+| Playwright Chromium procedures | 28/28 passed against the final static build (27.2 seconds) |
+| Dependency audit (production) | `npm audit --omit=dev` reported 0 known vulnerabilities at the time of check |
+| New browser coverage | Browser persistence across reload with damaged-storage safety, multi-step undo, deletion with confirmation and reset restore, backup export and validated import rejection, partial and invalid amount typing, new-matter focus and Enter create |
+| Existing browser coverage | Probate, LPA, wills, accounts and trusts workflows; approval invalidation; reports; HTML/Word downloads; selected axe WCAG 2 A/AA and 2.1 A/AA scans; 320–1440 CSS pixel overflow checks; all five module visualisations |
+| Build integrity | `package.json` uses ESM (`type: module`), version 0.6.0; `out/` includes custom not-found output, icon and error screens |
+
+The local browser run used Playwright 1.56 with an isolated npm-distributed Chromium 158 executable, extracted NSS libraries and bundled fonts via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, `LD_LIBRARY_PATH` and `FONTCONFIG_FILE`, because this environment lacks root access and system browser libraries. This is not a desktop Chrome, Firefox or Safari compatibility guarantee. Screenshots from the existing browser procedures were generated but not re-inspected visually in this pass; error and not-found screens were verified by build output, not by forced browser failure. No authentication, server-side storage, encryption, audit-grade history or live provider calls were added. Browser storage is fictional and device-local only.

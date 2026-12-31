@@ -25,3 +25,5 @@
 **Next:** Interview practitioners using think-aloud tasks, validate rules and exceptions with qualified reviewers, measure errors and time against current workflow, then invest in secure data architecture and integration only if discovery supports it.
 
 In **Documents** select **Download HTML (.html)** to inspect the standalone, printable report. It retains fictional inputs, missing values, current findings, evidence IDs and review history. In estate accounts, clear the statement amount to show that an unknown balance cannot be reconciled. Undo restores the amount as a new revision.
+
+Changes stay in this browser after a reload. In **Practice overview**, export a JSON backup or import only a validated backup; **Delete matter** removes a fictional matter with confirmation, and **Reset synthetic data** clears the saved copy. Browser storage is not encrypted or audit-grade, so use fictional data only.

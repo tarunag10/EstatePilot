@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The opening matter is an estate with a missing property valuation and unresolved tax reporting. Select other fictional matters from the sidebar. The browser holds edits only for the session; **Reset synthetic data** restores fixtures. Do not enter real client or personal information.
+Open http://localhost:3000. The opening matter is an estate with a missing property valuation and unresolved tax reporting. Select other fictional matters from the sidebar. Edits, new matters, deletions and demo approvals are saved in this browser only; **Reset synthetic data** clears the saved copy and restores fixtures. Do not enter real client or personal information.
 
 ## Interface design
 
@@ -35,18 +35,17 @@ The Documents workspace previews and downloads the current matter’s reports as
 | Trusts | Basic people and asset register with dated evidence and administrative checkpoints |
 | Assistance | Offline exact-extract and proposed-action preview; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
 
-No live form submission, document OCR, client records, authentication, durable audit trail, tax calculation, determination of legal validity or capacity. The approval button records a **fictional** reviewer decision for the current in-memory revision only; it is not an identity check or an electronic signature.
+No live form submission, document OCR, client records, authentication, server-side storage, durable audit trail, tax calculation, determination of legal validity or capacity. The approval button records a **fictional** reviewer decision for the current revision only; it is not an identity check or an electronic signature. Browser storage is local to one device and is not encrypted or audit-grade.
 
 ## Verification
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm run verify
 npx playwright install chromium
 npm run test:browser
 ```
+
+`npm run verify` runs lint, typecheck, unit tests and the static production build.
 
 See [actual test results](docs/TEST-RESULTS.md). CI is configured to run these checks; configuration alone does not indicate a successful remote run.
 
@@ -80,6 +79,15 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 
 [Open the fictional demonstration](https://estatepilot-app.vercel.app/). Choose **Practice overview** to see live blocker counts and filter the practice portfolio; select any matter to open its review. **New fictional matter** creates a blank workflow from one of the supported templates, without copying the seed's people, evidence or approval. Ctrl/Cmd+K focuses matter search when the register is visible.
 
-Matter screens now provide prioritised clickable findings, a revision-aware readiness panel, exact-source evidence inspector, recorded financial / signing / residue / reconciliation summaries, text review briefs, one-change undo and a confirmed reset. Evidence or financial record changes can reopen dependent review checkpoints. Undo creates a new revision and cannot restore approval. The public demo remains session-only and must contain fictional information; no authentication, durable case storage, OCR, or external AI was added.
+Matter screens now provide prioritised clickable findings, a revision-aware readiness panel, exact-source evidence inspector, recorded financial / signing / residue / reconciliation summaries, text review briefs, per-matter undo and a confirmed reset. Evidence or financial record changes can reopen dependent review checkpoints. Undo creates a new revision and cannot restore approval. The public demo must contain fictional information only; no authentication, durable server storage, OCR, or external AI was added.
+
+## v0.6 workspace hardening
+
+- Saved fictional work: matters, selection and approvals persist in this browser through validated local storage. Damaged or future-version data is ignored safely, and reset clears the saved copy. A storage failure shows a clear warning instead of losing work silently.
+- Multi-step undo: keep up to 20 edits per matter, each restore as a new revision that cannot revive an approval.
+- Matter lifecycle: delete a fictional matter with confirmation, keeping at least one matter. Practice overview exports a JSON backup and imports only validated backups (maximum 2 MB).
+- Hardened arithmetic and inputs: exact subtotal addition, protected revision identity and review history, partial amount typing, field length limits, and safer residue share handling.
+- Recovery and presentation: error and not-found screens, workspace icon, focused new-matter dialog with Enter to create, no-referrer metadata and Vercel security headers.
+- Release tooling: `npm run verify`, ESM package configuration and updated verification records.
 
 See [v0.2 product audit and design decisions](docs/PRODUCT-UPGRADE.md).
