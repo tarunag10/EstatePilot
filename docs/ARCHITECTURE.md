@@ -1,0 +1,39 @@
+# Architecture and reuse assessment
+
+## Design
+
+- Next.js App Router, React, TypeScript, Tailwind; static build export for a zero-key synthetic Vercel demo.
+- `lib/fixtures.ts`: eight wholly fictional typed cases and synthetic extracts.
+- `lib/domain.ts`: pure deterministic rules, integer-pence arithmetic, evidence links, revisions and approval gate. No side effects or network.
+- `lib/assistant.ts`: offline exact-source preview; optional local-only CLI OpenAI-compatible adapter with timeout, HTTPS or loopback, no redirects, JSON structural checks and exact quote checks. Never invokes actions or edits matter state.
+- `app/page.tsx`: single responsive workspace with in-memory state; local download only, no storage on server. Browser reset or refresh discards changes.
+- Tests: Node test runner, Playwright + axe planned browser fixtures, static build. Tests verify prototype behavior not statutory compliance.
+
+Data flow: fictional fixture → editable matter records → pure checks → findings (evidence IDs / official sources) → manual review note → revision-scoped simulated approval → draft export. Assistant reads confirmed excerpt(s) and returns proposed text separately. It cannot perform approvals, modify state or submit anything.
+
+## Reuse review
+
+Reviewed available repository metadata/README-level public or authorised access only. No files copied from existing repositories. No private knowledge, credentials, client data or proprietary implementation details redistributed. Names are given as portfolio context; interfaces below are design candidates, not implemented integrations.
+
+| Existing project | Reuse candidate | Decision |
+| --- | --- | --- |
+| AccessLaw UK | matter/evidence review pattern | independently implement minimal subset; no shared auth/database |
+| EW Conveyancing and Litigation | source register, quality gates, evidence handoff | use conceptual approach; domain and language differ |
+| CodeCounsel Legal Agent | bounded drafting and human review | independently implement exact quote gate and offline output |
+| LegalMerge | template-based letter generation | simple deterministic text now; evaluate later for DOCX |
+| LexForm | form-oriented workflow | not located by repository search/exact-name lookup; no code assessed |
+| DocBeam | OCR/document intake | not integrated; synthetic extracts only |
+| ExactDraft | document integrity | future version/hashing concept; no chain/wallet or existing code |
+| BloodLegalLint | deterministic observable consistency checks | independently implement typed rules; no Blood runtime |
+| ClausePilot | proposed findings and review controls | conceptual; no add-in or private artefacts |
+| GDPR Helper | data minimisation and local operation | separate temporary synthetic demo |
+| Actlyra | readiness checklist concepts | independent prototype |
+| CodeCounsel Model Foundry | evaluation-only records and grading | portable dataset, not imported or validated against private schemas |
+| AI Switchboard | compatible configured chat-completions endpoint | CLI adapter contract only; live routing not verified |
+| BloodContextForge | evidence-preserving context | future bounded-context extraction; not integrated |
+
+## Security model
+
+Public demo has no real-data access, no auth, no persistent store, no service secrets and no autonomous submission. User-editable records are intentionally fictional; not suitable for private data. React escapes rendered strings; CSV export prefixes formula-leading values. Provider adapter is local and explicit, only selects immutable fictional fixtures, uses configured endpoint and credential supplied in environment. Quote checks do not guarantee semantic grounding; provider output remains untrusted. No live provider invocation or cost measured. No real confidential source documents in repository.
+
+Production architecture would require approved identity, RBAC, tenant boundaries, encrypted database/object storage, document version hashes, immutable event audit, retention/deletion policy, secure provider routing, redaction, DPIA, threat model, dependency monitoring, supervised validation and incident procedures. Static demo cannot provide these guarantees.

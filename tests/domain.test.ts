@@ -1,0 +1,246 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixtures } from "../lib/fixtures.ts";
+import {
+  findings,
+  totals,
+  reconcile,
+  parsePence,
+  validDate,
+  approve,
+  approved,
+  revise,
+  exportMatter,
+  ledgerCsv,
+  draftLetter,
+} from "../lib/domain.ts";
+import {
+  validateSuggestions,
+  offlineAssist,
+  providerAssist,
+} from "../lib/assistant.ts";
+const get = (id: string) => structuredClone(fixtures.find((m) => m.id === id)!);
+const ids = (id: string) => findings(get(id)).map((f) => f.id);
+test("exact pence parser rejects negative, fractions, exponent, overflow", () => {
+  assert.equal(parsePence("0.29"), 29);
+  assert.equal(parsePence("1"), 100);
+  for (const v of ["-1", "1.001", "1e3", "NaN", "", "99999999999"])
+    assert.equal(parsePence(v), null);
+});
+test("calendar dates reject impossible leap date", () => {
+  assert.equal(validDate("2024-02-29"), true);
+  assert.equal(validDate("2026-02-29"), false);
+  assert.equal(validDate("2026-02-31"), false);
+});
+test("testate totals don't claim tax or grant value", () => {
+  assert.deepEqual(totals(get("EP-001")), {
+    assetPence: 8425000,
+    debtPence: 128000,
+    netPence: 8297000,
+    unknown: 0,
+  });
+  assert.equal(
+    findings(get("EP-001")).filter((x) => x.level === "blocker").length,
+    0,
+  );
+});
+test("intestate route requires practitioner review", () =>
+  assert.ok(ids("EP-002").includes("intestacy")));
+test("property missing valuation, ownership and tax not ready", () => {
+  const f = ids("EP-003");
+  for (const id of [
+    "value-property",
+    "ev-property",
+    "date-property",
+    "ownership-property",
+    "tax",
+  ])
+    assert.ok(f.includes(id), id);
+  assert.equal(totals(get("EP-003")).unknown, 1);
+});
+test("joint asset is not automatically split; advisory review", () => {
+  const m = get("EP-001");
+  m.assets[0].ownership = "joint tenants";
+  assert.equal(
+    findings(m).find((f) => f.id === "joint-bank-a")?.level,
+    "review",
+  );
+  assert.equal(totals(m).assetPence, 8425000);
+});
+test("unlinked evidence blocks readiness and is not invented", () => {
+  const m = get("EP-001");
+  m.evidence = m.evidence.filter((e) => e.id !== "bank");
+  assert.deepEqual(findings(m).find((f) => f.id === "ev-bank-a")?.refs, []);
+});
+test("duplicate asset and date mismatch", () => {
+  const m = get("EP-001");
+  m.assets.push({ ...m.assets[0], id: "duplicate", date: "2026-10-13" });
+  const f = findings(m).map((x) => x.id);
+  assert.ok(f.includes("asset-dup"));
+  assert.ok(f.includes("date-duplicate"));
+});
+test("full account requires HMRC reference", () => {
+  const m = get("EP-001");
+  m.taxRoute = "full account (reviewed)";
+  assert.ok(findings(m).some((f) => f.id === "hmrc"));
+});
+test("LPA incorrect order and missing witness, linked evidence", () => {
+  const f = findings(get("EP-004"));
+  assert.ok(f.some((x) => x.id === "order-d-c" && x.refs.includes("pack")));
+  assert.ok(f.some((x) => x.id === "witness-a"));
+  assert.ok(f.some((x) => x.id === "page-p5"));
+});
+test("LP1H positive and section 5 missing", () => {
+  const m = get("EP-007");
+  assert.equal(findings(m).length, 0);
+  m.signers = m.signers.filter((s) => s.role !== "section 5");
+  assert.ok(findings(m).some((f) => f.id === "s5"));
+});
+test("same day ambiguous until practitioner verifies sequence", () => {
+  const m = get("EP-007");
+  m.signers.find((s) => s.role === "certificate provider")!.date = "2026-11-04";
+  assert.ok(findings(m).some((x) => x.id === "same-d-c"));
+  m.sameDayConfirmed = true;
+  assert.ok(!findings(m).some((x) => x.id === "same-d-c"));
+});
+test("signature name conflict and witness conflict", () => {
+  const m = get("EP-007");
+  m.signers.find((s) => s.role === "donor")!.name = "Mismatched";
+  m.signers.find((s) => s.role === "donor")!.witness = "Lea Fen";
+  const f = findings(m).map((x) => x.id);
+  assert.ok(f.includes("party-d"));
+  assert.ok(f.includes("donor-witness-d"));
+});
+test("approval cannot bypass findings", () => {
+  assert.throws(
+    () => approve(get("EP-003"), "Demo", "Reviewed", "2026-12-01"),
+    /Resolve blockers/,
+  );
+});
+test("approval invalidated by revision and history remains", () => {
+  let m = get("EP-001");
+  assert.equal(approved(m), false);
+  m = approve(m, "Demo", "Independent review", "2026-12-01");
+  assert.equal(approved(m), true);
+  m = revise(m, { notes: "Changed" });
+  assert.equal(approved(m), false);
+  assert.equal(m.reviews.length, 1);
+});
+test("accounts discrepancy and correction", () => {
+  const m = get("EP-006");
+  assert.equal(reconcile(m).balance, 1000000);
+  assert.equal(reconcile(m).difference, -50000);
+  assert.ok(findings(m).some((f) => f.id === "reconcile"));
+  m.statementPence = 1000000;
+  assert.ok(!findings(m).some((f) => f.id === "reconcile"));
+});
+test("wills shares do not add up", () => {
+  const m = get("EP-005");
+  m.gifts[1].share = 25;
+  assert.ok(findings(m).some((f) => f.id === "residue"));
+});
+test("exports preserve fictional status, revision and source refs", () => {
+  const m = get("EP-003");
+  const e = JSON.parse(exportMatter(m));
+  assert.equal(e.fictional, true);
+  assert.equal(e.matter.assets[0].evidence, "bank");
+  assert.equal(e.approved, false);
+  assert.match(draftLetter(m, m.assets[0]), /DRAFT.*FICTIONAL/);
+  assert.match(draftLetter(m, m.assets[0]), /2026-10-12/);
+});
+test("CSV escaping and formula injection prefix", () => {
+  const m = get("EP-006");
+  m.ledger[0].description = '=HYPERLINK("test")';
+  assert.match(ledgerCsv(m), /"'=HYPERLINK\(""test""\)"/);
+});
+test("offline assistance cites supplied exact extracts", () => {
+  const m = get("EP-003");
+  const s = offlineAssist(m);
+  assert.ok(s.length);
+  assert.deepEqual(validateSuggestions(s, m), s);
+});
+test("AI rejects fabricated evidence and prohibited assurance", () => {
+  const m = get("EP-003");
+  for (const s of [
+    {
+      kind: "extraction",
+      text: "Value confirmed",
+      citations: [{ id: "missing", quote: "£50" }],
+    },
+    {
+      kind: "summary",
+      text: "Legally valid",
+      citations: [{ id: "bank", quote: "£84,250" }],
+    },
+    {
+      kind: "summary",
+      text: "Value confirmed",
+      citations: [{ id: "bank", quote: "£84,251" }],
+    },
+  ])
+    assert.throws(() => validateSuggestions([s], m));
+});
+test("provider refuses insecure remote URLs without request", async () =>
+  assert.rejects(
+    providerAssist(get("EP-003"), {
+      baseUrl: "http://example.com/v1",
+      apiKey: "dummy",
+      model: "dummy",
+    }),
+    /HTTPS/,
+  ));
+test("notification must predate application and have evidence", () => {
+  const m = get("EP-007");
+  m.notification = "notified";
+  assert.ok(findings(m).some((f) => f.id === "notification-evidence"));
+  m.notificationDate = "2026-11-09";
+  m.notificationEvidence = "pack";
+  assert.ok(findings(m).some((f) => f.id === "notification-order"));
+  m.notificationDate = "2026-11-07";
+  assert.ok(!findings(m).some((f) => f.id.startsWith("notification-")));
+});
+test("evidence links on signing finding are unique", () => {
+  const f = findings(get("EP-004")).find((f) => f.id === "order-d-c")!;
+  assert.deepEqual(f.refs, ["pack"]);
+});
+test("configured adapter accepts exact evidence with mock transport; no live provider", async (t) => {
+  const m = get("EP-003");
+  let requested = false;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: unknown, options: RequestInit) => {
+      requested = true;
+      assert.equal(url, "https://example.test/v1/chat/completions");
+      assert.equal(options.redirect, "error");
+      const payload = JSON.parse(String(options.body));
+      assert.equal(payload.model, "fictional-model");
+      assert.ok(!String(options.body).includes("Mabel Rowan"));
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify([
+                  {
+                    kind: "summary",
+                    text: "Recorded bank balance",
+                    citations: [{ id: "bank", quote: "£84,250" }],
+                  },
+                ]),
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    },
+  );
+  const result = await providerAssist(m, {
+    baseUrl: "https://example.test/v1",
+    apiKey: "test-key-not-real",
+    model: "fictional-model",
+  });
+  assert.ok(requested);
+  assert.equal(result[0].citations[0].id, "bank");
+});
