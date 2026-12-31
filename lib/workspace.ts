@@ -1,5 +1,5 @@
 import type { Finding, Matter } from "./domain.ts";
-import { findings, approved, money, reconcile, totals, sources } from "./domain.ts";
+import { blankWillInstructions, findings, approved, money, reconcile, totals, sources } from "./domain.ts";
 
 export type ReviewFilter = "all" | "blockers" | "advisory";
 export function sortedFindings(matter: Matter) {
@@ -13,7 +13,7 @@ export function portfolio(matters: Matter[]) {
 }
 export function findingSection(m: Matter, f: Finding): string {
   const id = f.id;
-  if (id === "people-dup" || /^(p-|address-)/.test(id) || ["applicant", "donor", "attorneys", "cp", "testator", "executor", "trustee", "donor-attorney-conflict"].includes(id) || id.startsWith("cp-conflict-")) return "People";
+  if (id === "people-dup" || /^(p-|address-)/.test(id) || ["applicant", "donor", "attorneys", "cp", "testator", "executor", "trustee", "donor-attorney-conflict"].includes(id) || id.startsWith("cp-conflict-") || id.startsWith("will-witness-")) return "People";
   if (id === "evidence-dup" || /^e-/.test(id) || ["death-cert", "will-doc", "will-date", "pack"].includes(id)) return "Evidence";
   if (/^check-/.test(id) || ["matter-title", "death", "route", "tax", "hmrc", "intestacy", "notify", "notification-evidence", "notification-order", "notification-same-day", "notification-conflict", "reg"].includes(id)) return "Overview";
   if (m.module === "Probate") return "Inventory";
@@ -35,7 +35,7 @@ export function newPracticeMatter(template: Matter, id: string, title: string): 
     notificationEvidence: "", notificationOrderConfirmed: false, registration: "not submitted", registrationRef: "",
     pages: template.pages.map(c => ({...c, done: false, evidence: ""})),
     checks: template.checks.map(c => ({...c, done: false, evidence: ""})),
-    gifts: [], ledger: [], openingPence: null, statementPence: null, notes: "", revision: 0, reviews: [],
+    gifts: [], willInstructions: blankWillInstructions(), ledger: [], openingPence: null, statementPence: null, notes: "", revision: 0, reviews: [],
   };
 }
 // Undo is a new revision, not a restoration of the approval or an audit-grade event.

@@ -1,3 +1,4 @@
+import { blankWillInstructions } from "./domain.ts";
 import type {
   Matter,
   Person,
@@ -66,6 +67,7 @@ function base(
     registrationRef: "",
     checks: [],
     gifts: [],
+    willInstructions: blankWillInstructions(),
     ledger: [],
     openingPence: 0,
     statementPence: 0,
@@ -331,15 +333,15 @@ export const fixtures: Matter[] = [
       "Nora Lake · will instructions",
       "Wills",
       "Multiple beneficiaries",
-      "Drafting instructions only; no will generated.",
+      "Specific gift and equal shares of the estate.",
     ),
     people: [
-      person("t", "Nora Lake", "Testator", "Self"),
-      person("e", "Finn Lake", "Executor", "Sibling"),
-      person("b1", "Luca Lake", "Beneficiary", "Child"),
-      person("b2", "Ava Lake", "Beneficiary", "Child"),
-      person("g", "Mina Lake", "Guardian", "Sibling"),
-      person("tr", "Finn Lake", "Trustee", "Sibling"),
+      {...person("t", "Nora Lake", "Testator", "Self"),address:"12 Sample Lane, Exampleton"},
+      {...person("e", "Finn Lake", "Executor", "Sibling"),address:"8 Sample Lane, Exampleton"},
+      {...person("b1", "Luca Lake", "Beneficiary", "Child"),address:"12 Sample Lane, Exampleton"},
+      {...person("b2", "Ava Lake", "Beneficiary", "Child"),address:"12 Sample Lane, Exampleton"},
+      {...person("g", "Mina Lake", "Guardian", "Sibling"),address:"4 Sample Lane, Exampleton"},
+      {...person("tr", "Finn Lake", "Trustee", "Sibling"),address:"8 Sample Lane, Exampleton"},
     ],
     evidence: [
       ev(
@@ -347,15 +349,16 @@ export const fixtures: Matter[] = [
         "Fictional instruction interview",
         "Review note",
         "2026-11-11",
-        "Client requests specific gift of a painting and equal residue shares for two children.",
+        "Client requests a painting for Luca, equal residue shares for both children and revocation of earlier wills. If either child dies first, solicitor to discuss substitution; guardianship instructions require review.",
       ),
     ],
+    willInstructions: {revocation:"revoke previous",fallback:"Discuss substitute beneficiaries if either child dies before the testator.",guardian:"Proposed guardian Mina Lake; confirm children, parental responsibility and appointment circumstances.",additional:""},
     gifts: [
       {
         id: "g1",
         beneficiary: "b1",
         kind: "specific",
-        instruction: "Fictional painting",
+        instruction: "my painting entitled Harbour at Dusk",
         share: null,
       },
       {

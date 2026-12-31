@@ -1,6 +1,6 @@
 # EstatePilot product requirements · v0.1 research prototype
 
-**Audience:** private client solicitors and support staff in England & Wales; legal software PMs, engineering teams and recruiters. **Status:** discovery hypothesis and functional prototype, not a validated commercial product. No practitioners interviewed for this release.
+**Audience:** private client solicitors and support staff in England & Wales; legal software PMs, engineering teams and evaluators. **Status:** discovery hypothesis and functional prototype, not a validated commercial product. No practitioners interviewed for this release.
 
 ## Product hypothesis
 
@@ -36,8 +36,8 @@ An evidence-first pre-submission workspace can reduce avoidable rework, make sup
 | P0 | As a solicitor I need to review route and IHT readiness | testate requires confirmed will/death evidence; intestate review; explicit manual IHT route; full-account code checkpoint; no calculated tax | Sourced, simplified gate |
 | P0 | As an LPA reviewer I need to check signature order | donor prerequisites and §9 before §10 before all §11 before §15; same date unresolved until practitioner confirms; absent witness details flagged | LP12 sourced, supported simplified single-applicant case |
 | P0 | As supervisor I need review provenance | evidence IDs, quotes, rule sources; active approval requires no blockers, name/rationale; edit invalidates approval | Design/approval assumption |
-| P0 | As recruiter I need a no-key demo | eight labelled scenarios; no external requests; reset; responsive accessible controls | User requirement |
-| P1 | As a wills drafter I need structured instructions | people graph, appointments, gifts, residue totals, capacity/undue influence prompts, witness checklist, JSON draft export | Sourced legal prompts + workflow assumptions |
+| P0 | As an evaluator I need a no-key demo | eight labelled scenarios; no external requests; reset; responsive accessible controls | User requirement |
+| P1 | As a wills drafter I need structured instructions | people graph, appointments, gifts, residue totals, capacity/undue influence prompts, witness checklist, separately labelled HTML/Word illustrative will and JSON data exports | Sourced legal prompts + workflow assumptions |
 | P1 | As accounts clerk I need to identify reconciliation mismatch | exact pence; separate receipts/realisation/expense/distribution; discrepancy; CSV injection mitigation | Arithmetic + design hypothesis |
 | P1 | As trustee support I need an administrative register | people, assets, TRS review, deed review | HMRC source + assumption |
 | P1 | As fee earner I need draft assistance | offline quotes and template correspondence; optional provider output is review-only and traceable; no automated conclusions | Design assumption |

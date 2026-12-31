@@ -1,15 +1,15 @@
 # EstatePilot
 
 **Evidence-led private client workflow prototype for England and Wales**
-Created by Tarun Agarwal / CodeCounsel for practitioner discovery, product demonstrations and recruitment assessment.
+Created by Tarun Agarwal / CodeCounsel for private client practice research, product demonstrations and evaluation.
 
 EstatePilot converts fictional client files into a structured workspace, links records to evidence, surfaces objectively detectable gaps and reserves decisions for a human practitioner. It does not replace practice management software or give legal advice.
 
-**[Live fictional demo](https://estatepilot-app.vercel.app/)** · [Recruiter / practitioner workflow alignment](docs/RECRUITER-VALIDATION.md)
+**[Live fictional demo](https://estatepilot-app.vercel.app/)**
 
 ## Run the demonstration
 
-Requires Node.js 24 and npm.
+Requires Node.js 24 and npm. File-integrity tests also use the `unzip` command.
 
 ```bash
 npm ci
@@ -22,7 +22,7 @@ Open http://localhost:3000. The opening matter is an estate with a missing prope
 
 The v0.3 document-first workspace uses a neutral split-pane layout, semantic matter register, compact review summaries, and consistent native-feeling controls. See [design refinement](docs/DESIGN-REFINEMENT.md) for the Apple HIG-informed decisions, scope and verification.
 
-The v0.4 review adds a printable HTML report for every module, stricter evidence and signing checks, and explicit unknown cash balances. See [recruiter validation](docs/RECRUITER-VALIDATION.md).
+The Documents workspace previews and downloads the current matter’s reports as HTML. Wills also have an illustrative clause-based draft in HTML and editable Word (.docx). JSON data is separately labelled.
 
 ## Demonstration scope
 
@@ -30,7 +30,7 @@ The v0.4 review adds a printable HTML report for every module, stricter evidence
 | --- | --- |
 | Probate readiness | Testate/intestate scenarios; people, death certificate/will register, editable asset and liability inventory, ownership and date/evidence flags, practitioner IHT route record, draft valuation letters, review gates and history |
 | LPA preflight | LP1F and LP1H; people and signers, date sequencing, same-day ambiguity, witness conflicts, manually confirmed section/page checklist, notification/registration tracking, human approval |
-| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; JSON and printable draft instructions export, no operative will drafting |
+| Wills | People and relationship view, appointments, specific and residue gifts, percentage consistency and review checkpoints; illustrative draft will in HTML and Word, separate instructions and review report; not a will for execution |
 | Estate accounts | Exact integer-pence ledger with cash reconciliation and CSV draft export |
 | Trusts | Basic people and asset register with dated evidence and administrative checkpoints |
 | Assistance | Offline exact-extract and proposed-action preview; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
@@ -66,15 +66,15 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 
 - [Product requirements, personas, journeys, backlog and metrics](docs/PRD.md)
 - [Research and dated legal source register](docs/SOURCES.md)
-- [Competitor assessment and practitioner interview guide](docs/DISCOVERY.md)
+- [Product research and practitioner discovery](docs/DISCOVERY.md)
 - [Reuse and architecture](docs/ARCHITECTURE.md)
 - [Evaluation dataset](eval/README.md)
 - [Roadmap and known limitations](docs/ROADMAP.md)
-- [3-minute demo and interview case study](docs/DEMO.md)
+- [Demonstration guide and product case study](docs/DEMO.md)
 
 ## Licence
 
-[EstatePilot Source-Available Evaluation Licence](LICENSE). The original code is available to view and run locally for evaluation and recruitment assessment; no general commercial reuse or redistribution grant. This is a bespoke source-available licence, not an OSI-approved open-source licence. Public visibility does not technically prevent reading, copying or forking, and GitHub's terms and applicable law still apply. Third-party dependencies retain their own terms.
+[EstatePilot Source-Available Evaluation Licence](LICENSE). The original code is available to view and run locally for the evaluation and research purposes set out in the licence; no general commercial reuse or redistribution grant. This is a bespoke source-available licence, not an OSI-approved open-source licence. Public visibility does not technically prevent reading, copying or forking, and GitHub's terms and applicable law still apply. Third-party dependencies retain their own terms.
 
 ## v0.2 practice workspace
 

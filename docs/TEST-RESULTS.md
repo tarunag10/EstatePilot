@@ -62,4 +62,19 @@ Initial compact-width regression exposed 12px toolbar overflow at 320px; fixed t
 
 Audit corrected partial cash calculations when amounts are unknown, stale amount fields after undo, several LPA witness/role and notification conflicts, missing/wrong evidence types and stale check/approval paths. An initial new evaluation assertion incorrectly expected an empty list for a forged quotation; corrected it to expect the existing explicit validation error and reran all unit tests. The printable report is a self-contained draft, not an official form or full STEP estate account.
 
-The browser run uses the isolated local Chromium described above. No new dependency, external model call or private data. Local QA and the GitHub Actions workflow do not certify legal accuracy, full WCAG conformance, production fitness, product-market fit, or LEAP endorsement. See [workflow alignment](RECRUITER-VALIDATION.md).
+The browser run uses the isolated local Chromium described above. No new dependency, external model call or private data. Local QA and the GitHub Actions workflow do not certify legal accuracy, full WCAG conformance, production fitness, product-market fit, or third-party endorsement.
+
+## v0.5 document workflow release — 31 December 2026
+
+| Check | Observed local result |
+| --- | --- |
+| ESLint and TypeScript | Both passed |
+| Node unit, integration, evaluation and document tests | 57/57 passed |
+| Next.js production static build | Passed |
+| Playwright Chromium | 23/23 passed against the final static build (54.2 seconds) |
+| Selected axe checks | No violations in tested states, including the compact document workspace |
+| Dependency audit (production) | 0 reported known vulnerabilities |
+| HTML and Word downloads | Actual saved HTML content inspected; Word archive integrity checked using unzip and the document XML inspected |
+| End-to-end workflow | Corrected an LPA signing scenario and completed manual review; completed and reopened will review after editing instructions; reconciled estate accounts; reports previewed and downloaded for every module |
+
+The old generic export button downloaded JSON, which was ambiguous; Documents now distinguishes readable document formats from JSON data. Will generation is an illustrative, deterministic template with explicit unsettled terms and unsigned execution blocks. No complete or validated will precedent, tax advice, prescribed forms, legal validity decision or live-client handling. Word package structure was validated; it was not opened in desktop Microsoft Word. Desktop document preview visually inspected; responsive and selected automated accessibility tests passed, not a full accessibility or cross-browser certification. Public documentation is product-neutral. No commercial claims or practitioner adoption metrics are asserted.

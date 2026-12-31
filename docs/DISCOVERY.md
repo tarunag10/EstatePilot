@@ -1,11 +1,10 @@
-# Competitor assessment and interview plan
+# Product research and practitioner discovery
 
 Desk research dated 31 December 2026. Vendor descriptions are claims, not independently verified product tests. No actual pricing, customer interviews or comparative task tests were collected.
 
 | Product | Publicly described capability | EstatePilot hypothesis | Limitation |
 | --- | --- | --- | --- |
-| [LEAP Estates](https://www.leapestates.co.uk/) | Integrated estate matter management, prefilled forms, estate administration, accounting and will-building integration | Evidence-linked readiness and transparent review gates may be a valuable review layer | LEAP has much greater breadth; do not imply it lacks preflight features |
-| [WillSuite](https://willsuite.co.uk/products) | Will drafting, estate planning, CRM, compliance tools and LEAP integration | Explainable instructions and preflight exploration without replacing drafting | No clause library, real documents or end-to-end will generation |
+| [WillSuite](https://willsuite.co.uk/products) | Will drafting, estate planning, CRM, compliance tools and integrations | Explainable instructions and preflight exploration without replacing drafting | Illustrative draft template only; no validated clause library or operative will |
 | [Isokon](https://isokon.com/) | Specialist estate/trust accounting and private client administration engine | Show a small deterministic reconciliation and evidence model | No full accounting engine, tax schedules or accounting-system integration |
 | [TrustSuite](https://willsuite.co.uk/products) | Trust-related workflow and solicitor review/referral offering | Basic administrative trust register and human review | No trust drafting or referral process |
 

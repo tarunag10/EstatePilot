@@ -25,7 +25,6 @@ import {
   Trash2,
   Mail,
   PanelLeft,
-  X,
   Check,
   CircleDot,
   Scale,
@@ -41,6 +40,7 @@ import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBr
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
 import { exportReport } from "../lib/report";
+import { Documents, downloadFile as download } from "./documents";
 import {
   type Matter,
   type Module,
@@ -60,7 +60,6 @@ import {
   approve,
   approved,
   draftLetter,
-  exportMatter,
   ledgerCsv,
   sources,
   validDate,
@@ -254,14 +253,6 @@ function Metric({
 function Empty({ text }: { text: string }) {
   return <p className="empty">{text}</p>;
 }
-function download(name: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 function App() {
   const [matters, setMatters] = useState(copySeed);
   const [selected, setSelected] = useState("EP-003");
@@ -362,6 +353,7 @@ function App() {
     "People",
     "Evidence",
     moduleTab,
+    "Documents",
     "Assist",
     "Review & approval",
   ];
@@ -426,7 +418,7 @@ function App() {
     setMatters(old=>old.map(x=>x.id===m.id?undoMatter(x,previous):x));
     setUndo(old=>{const next={...old}; delete next[m.id]; return next;});
     setFormEpoch(v=>v+1);
-    setDraft(""); setMessage("Previous edit restored as a new revision. Approval remains superseded.");
+    setDraft(""); setMessage("Previous edit restored. Review the new revision before approval.");
   }
   function evidenceField(value: string, change: (s: string) => void) {
     return (
@@ -477,7 +469,7 @@ function App() {
             ? "Trust asset register"
             : "Assets & liabilities"
         }
-        description="Recorded amounts only. Confirm value at the date of death and link evidence; joint ownership requires separate review."
+        description={m.module==="Probate"?"Record date-of-death values and link the supporting evidence. Review jointly owned assets separately.":"Record trust assets, values and supporting evidence."}
         action={
           <Button
             onClick={() =>
@@ -589,26 +581,7 @@ function App() {
             </article>
           );
         })}
-        {draft && (
-          <section className="draft">
-            <div className="record-head">
-              <h3>Correspondence draft</h3>
-              <button
-                className="icon"
-                aria-label="Close draft"
-                onClick={() => setDraft("")}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <pre>{draft}</pre>
-            <Button
-              onClick={() => download(m.id + "-draft.txt", draft, "text/plain")}
-            >
-              <Download size={16} /> Download draft
-            </Button>
-          </section>
-        )}
+        {draft && <Modal title="Correspondence draft" close={()=>setDraft("")}><div className="letter-preview"><pre>{draft}</pre></div><div className="dialog-actions"><Button onClick={()=>setDraft("")}>Close</Button><Button variant="primary" onClick={()=>download(m.id+"-valuation-request.txt",draft,"text/plain;charset=utf-8")}><Download size={16}/> Download letter (.txt)</Button></div></Modal>}
       </Panel>
     );
   }
@@ -616,15 +589,15 @@ function App() {
     return (
       <>
         <section className={"review-hero "+(blockers.length?"has-blockers":"clear")}>
-          <div className="hero-content"><div className="micro-label"><ListChecks size={15}/> Matter readiness</div>
-          <h2>{accepted ? "Review recorded" : blockers.length ? "Resolve outstanding checks" : "Ready for practitioner review"}</h2>
-          <p>{accepted ? "Approval relates to this revision only." : blockers.length ? blockers.length + " blocking findings need attention before demo approval." : "No blocking prototype checks. Independent review is still required."}</p>
+          <div className="hero-content"><div className="micro-label"><ListChecks size={15}/> Matter status</div>
+          <h2>{accepted ? "Review recorded" : blockers.length ? "Review outstanding items" : "Ready for review"}</h2>
+          <p>{accepted ? "Approval relates to this revision only." : blockers.length ? blockers.length + " items need attention before review can be completed." : "No outstanding checks. A solicitor still needs to review the file."}</p>
           </div>
-          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Open review queue" : "Open practitioner review"} <ArrowRight size={16}/></button>
+          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Review outstanding items" : "Open review"} <ArrowRight size={16}/></button>
           <div className="hero-side"><span>Revision</span><strong>{String(m.revision).padStart(2,"0")}</strong></div>
         </section>
         <div className="metrics">
-          <Metric label="Workflow" value={m.module === "Probate" ? m.administrationStage : m.module === "LPA" ? m.lpaType : modNames[m.module]} sub={m.module==="Probate"?"Manually tracked stage":"Current matter type"} />
+          <Metric label="Workflow" value={m.module === "Probate" ? m.administrationStage : m.module === "LPA" ? m.lpaType : modNames[m.module]} sub={m.module==="Probate"?"Stage":"Matter type"} />
           <Metric
             label="Open blockers"
             value={blockers.length}
@@ -633,11 +606,11 @@ function App() {
           <Metric
             label="Evidence records"
             value={
-              m.evidence.filter((e) => e.confirmed).length +
+              m.evidence.filter(confirmedEvidence).length +
               "/" +
               m.evidence.length
             }
-            sub="Confirmed in this fictional file"
+            sub="Confirmed records"
           />
           <Metric
             label={
@@ -661,14 +634,14 @@ function App() {
             sub={
               m.module === "Probate"
                 ? t.unknown + " amount(s) unknown"
-                : "Current matter snapshot"
+                : "Recorded on this file"
             }
           />
         </div>
         <div className="overview-grid">
           <Panel
             title="Next actions"
-            description="Deterministic findings; prioritised for human review"
+
           >
             <div className="actionlist">
               {result.slice(0, 5).map((f) => (
@@ -696,7 +669,7 @@ function App() {
           </Panel>
           <Panel
             title="Matter intake"
-            description="Structured case details"
+
             action={<Status type="neutral">Fictional</Status>}
           >
             <div className="fields">
@@ -831,7 +804,7 @@ function App() {
         <MatterVisual matter={m} open={()=>setTab(moduleTab)} />
         <Panel
           title="Workflow checkpoints"
-          description="Record review against actual fictional evidence, then complete the approval step."
+          description="Link supporting records and confirm each item."
         >
           {checklist(m.checks, (v) => update({ checks: v }))}
         </Panel>
@@ -842,7 +815,7 @@ function App() {
     return (
       <Panel
         title="People & relationships"
-        description="Role-specific records. All names and addresses must be fictional."
+
         action={
           <Button
             onClick={() =>
@@ -972,7 +945,7 @@ function App() {
     return (
       <Panel
         title="Evidence register"
-        description="Synthetic extracts, not authentic documents. Confirmation is manually recorded."
+        description="Record the documents and notes on file, then confirm each extract."
         action={
           <Button
             onClick={() =>
@@ -1009,7 +982,7 @@ function App() {
             <article key={e.id} id={"evidence-"+e.id} className={"record "+(activeEvidence===e.id?"highlight-record":"")}>
               <div className="record-head">
                 <h3>
-                  <Files size={17} /> {e.title || "New synthetic record"}
+                  <Files size={17} /> {e.title || "New evidence record"}
                 </h3>
                 <button className="text-link" onClick={()=>openEvidence(e.id)}><FileText size={15}/> Inspect</button>
                 <Status type={e.confirmed ? "ready" : "pending"}>
@@ -1057,7 +1030,7 @@ function App() {
                     checked={e.confirmed}
                     onChange={(v) => change({ confirmed: v.target.checked })}
                   />{" "}
-                  Confirm extract against fictional source
+                  Confirm extract against source
                 </label>
                 <Button
                   variant="danger"
@@ -1077,7 +1050,7 @@ function App() {
       <>
         <Panel
           title="Signing sequence"
-          description="Dates are checked against the LP12 order. Equal dates require confirmation of actual sequence, not invented timestamps."
+          description="Check signing dates against the OPG sequence. If signatures share a date, confirm their order."
           action={
             <Button
               onClick={() =>
@@ -1184,7 +1157,7 @@ function App() {
         </Panel>
         <Panel
           title="Page and mandatory-field review"
-          description="Human-confirmed section checklist; not OCR or a complete form parser."
+          description="Check the original form against each section below."
         >
           {checklist(m.pages, (v) => update({ pages: v }))}
         </Panel>
@@ -1193,9 +1166,19 @@ function App() {
   }
   function instructions() {
     return (
+      <>
+      <Panel title="Will instructions" description="Record the client’s wishes. Unsettled terms appear as drafting notes." action={<Button variant="primary" onClick={()=>setTab("Documents")}><FileSignature size={16}/> Preview draft will</Button>}>
+        <div className="fields">
+          <Field label="Previous wills" value={m.willInstructions.revocation} options={["unreviewed","revoke previous","retain / review"]} onChange={v=>update({willInstructions:{...m.willInstructions,revocation:v as Matter["willInstructions"]["revocation"]}})}/>
+          <Field label="Substitute beneficiaries / failed gifts" type="textarea" value={m.willInstructions.fallback} onChange={v=>update({willInstructions:{...m.willInstructions,fallback:v}})}/>
+          <Field label="Guardianship instructions" type="textarea" value={m.willInstructions.guardian} onChange={v=>update({willInstructions:{...m.willInstructions,guardian:v}})}/>
+          <Field label="Other drafting instructions" type="textarea" value={m.willInstructions.additional} onChange={v=>update({willInstructions:{...m.willInstructions,additional:v}})}/>
+        </div>
+        <p className="hint">Record executors, trustees, guardians and beneficiaries in People.</p>
+      </Panel>
       <Panel
-        title="Drafting instructions"
-        description="Structured gifts and residue instructions. No executable will is produced."
+        title="Gifts"
+        description="Add specific gifts and allocate the remainder of the estate."
         action={
           <Button
             onClick={() =>
@@ -1268,7 +1251,7 @@ function App() {
                   onChange={(v) => change({ kind: v as Gift["kind"] })}
                 />
                 <Field
-                  label="Instruction"
+                  label={g.kind==="specific"?"Gift description":"Gift instruction"}
                   value={g.instruction}
                   onChange={(v) => change({ instruction: v })}
                 />
@@ -1287,13 +1270,14 @@ function App() {
           );
         })}
       </Panel>
+      </>
     );
   }
   function ledger() {
     return (
       <Panel
         title="Estate accounts ledger"
-        description="Exact pence arithmetic. Reconcile recorded cash against a statement."
+        description="Record money received and paid, then reconcile against the bank statement."
         action={
           <Button
             onClick={() =>
@@ -1399,7 +1383,7 @@ function App() {
             download(m.id + "-draft-ledger.csv", ledgerCsv(m), "text/csv")
           }
         >
-          <Download size={16} /> Draft ledger CSV
+          <Download size={16} /> Download ledger (.csv)
         </Button>
       </Panel>
     );
@@ -1409,12 +1393,12 @@ function App() {
     return (
       <Panel
         title="Evidence-linked assistance"
-        description="Offline, deterministic preview. These are draft extracts and proposed actions; human review is required. No model call is made."
+        description="Suggested next steps based on the records you have confirmed."
       >
         {suggestions.map((s, i) => (
           <article key={i} className="record">
             <div className="record-head">
-              <h3>{s.kind.replaceAll("_", " ")}</h3>
+              <h3>{({extraction:"Evidence extract",summary:"Summary",next_action:"Next step",correspondence:"Draft letter"})[s.kind]}</h3>
               <Status type="pending">Draft</Status>
             </div>
             <p className="whitespace-pre-wrap">{s.text}</p>
@@ -1432,7 +1416,7 @@ function App() {
           </article>
         ))}
         {!suggestions.length && (
-          <Empty text="Confirm synthetic evidence to generate suggestions." />
+          <Empty text="Confirm an evidence record to see suggestions." />
         )}
       </Panel>
     );
@@ -1441,11 +1425,11 @@ function App() {
     return (
       <>
         <Panel
-          title="Readiness findings"
-          description="Computed from current records. Source links are official guidance, not automated legal conclusions."
-          action={<Button onClick={()=>download(m.id+"-draft-report.html",exportReport(m),"text/html;charset=utf-8")}><Download size={16}/> Draft report (HTML)</Button>}
+          title="Review findings"
+          description="Items to check before signing off the matter."
+          action={<Button onClick={()=>download(m.id+"-draft-report.html",exportReport(m),"text/html;charset=utf-8")}><Download size={16}/> Review report (.html)</Button>}
         >
-          <p className="hint">Open the draft report in a browser or print it to PDF. It contains current records, findings, evidence references and review history, not prescribed forms.</p>
+
           <div className="review-summary">
             <Status type={blockers.length ? "blocked" : "ready"}>
               {blockers.length} blockers
@@ -1499,7 +1483,7 @@ function App() {
         </Panel>
         <Panel
           title="Practitioner approval"
-          description="Approval is a fictional demonstration of human sign-off. Any edit invalidates current approval."
+          description="Record your review of this sample file. Changes require a new sign-off."
         >
           <div className="fields">
             <Field
@@ -1516,8 +1500,8 @@ function App() {
           </div>
           <p className="hint">
             {blockers.length
-              ? "Resolve all blockers to enable approval."
-              : "Review advisory findings and confirm independent professional judgement."}
+              ? "Complete the outstanding checks before recording approval."
+              : "Review any advisory items before recording approval."}
           </p>
           <Button
             variant="primary"
@@ -1633,8 +1617,7 @@ function App() {
             <RotateCcw size={18} /> Reset synthetic data
           </button>
           <div className="demo-note">
-            <span className="dot" /> Demonstration workspace
-            <small>Fictional records only</small>
+            <span className="dot" /> Demo workspace
           </div>
         </div>
       </aside>
@@ -1681,7 +1664,7 @@ function App() {
             <div className="list-head">
               <div>
                 <h2>Matters</h2>
-                <p>{listed.length} fictional scenarios</p>
+                <p>{listed.length} matters</p>
               </div>
               <button className="icon create-icon" aria-label="New fictional matter" onClick={()=>setCreateOpen(true)}><Plus size={21}/></button>
             </div>
@@ -1720,7 +1703,7 @@ function App() {
                 );
               })}
               {!listed.length && (
-                <Empty text="No matching fictional scenarios." />
+                <Empty text="No matching matters." />
               )}
             </div>
           </section>}
@@ -1750,16 +1733,8 @@ function App() {
                 <div className="action-toolbar">
                 <button className="btn" disabled={!undo[m.id]} onClick={restoreEdit}><Undo2 size={16}/> Undo edit</button>
                 <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
-                <Button
-                  onClick={() =>
-                    download(
-                      m.id + "-draft-matter.json",
-                      exportMatter(m),
-                      "application/json",
-                    )
-                  }
-                >
-                  <Download size={16} /> Export draft
+                <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
+                  <FileText size={16} /> Open documents
                 </Button></div>
               </div>
             </div>
@@ -1816,7 +1791,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : v === "Assist" ? (<FileSearch size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
+                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
@@ -1835,7 +1810,9 @@ function App() {
                         ? evidence()
                         : tab === "Review & approval"
                           ? review()
-                          : tab === "Assist"
+                          : tab === "Documents"
+                            ? <Documents matter={m}/>
+                            : tab === "Assist"
                             ? assist()
                             : m.module === "LPA"
                               ? signatures()
@@ -1849,7 +1826,7 @@ function App() {
             )}
             </>}
             <footer>
-              EstatePilot · Research prototype · Not a legally validated
+              EstatePilot · Demonstration only · Not a legally validated
               production application. Session changes are temporary. No
               submissions or live AI calls.
             </footer>

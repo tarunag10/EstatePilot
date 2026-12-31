@@ -8,13 +8,13 @@
 
 **1:40–2:15 — Human control.** Open Eleanor testate case, Review, enter fictional rationale, record demo approval. Change a matter note, then show superseded approval. Explain evidence-bound state transitions.
 
-**2:15–2:40 — Breadth.** Open estate accounts, show recorded £500 difference and change fictional statement to £10,000; preview CSV. Briefly show wills relationships and residue or trust checklist.
+**2:15–2:40 — Breadth.** Open estate accounts, show recorded £500 difference and change fictional statement to £10,000; preview CSV. Open Wills → Instructions → Preview draft will. Show the formatted will preview, Word and HTML exports, and separately labelled review report.
 
 **2:40–3:00 — Product thinking.** Explain scoped MVP, source register, deterministic rules versus optional AI, test evidence and known limitations. Ask the practitioner which error types or review steps actually cause most rework.
 
-## Product case study for a LegalTech PM interview
+## Product case study
 
-**Context:** My legal practice includes private client work and I have built legal automation tools. I wanted to demonstrate translating practitioner processes into product requirements and a technically credible review workflow, rather than merely a generic AI chat.
+**Context:** EstatePilot explores how private client practice workflows can be expressed as product requirements and reviewable software.
 
 **Discovery:** Reviewed public HMCTS/HMRC/OPG guidance, relevant statutes and vendor product descriptions. No customer discovery or ROI measurement yet. Identified three hypotheses: missing information is expensive; deterministic checks can catch objectively observable discrepancies; reviewers want provenance and control.
 
@@ -24,4 +24,4 @@
 
 **Next:** Interview practitioners using think-aloud tasks, validate rules and exceptions with qualified reviewers, measure errors and time against current workflow, then invest in secure data architecture and integration only if discovery supports it.
 
-In the review tab select **Draft report (HTML)** to inspect the standalone, printable report. It retains fictional inputs, missing values, current findings, evidence IDs and review history. In estate accounts, clear the statement amount to show that an unknown balance cannot be reconciled. Undo restores the amount as a new revision.
+In **Documents** select **Download HTML (.html)** to inspect the standalone, printable report. It retains fictional inputs, missing values, current findings, evidence IDs and review history. In estate accounts, clear the statement amount to show that an unknown balance cannot be reconciled. Undo restores the amount as a new revision.
