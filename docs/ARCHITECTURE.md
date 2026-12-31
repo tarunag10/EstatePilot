@@ -10,11 +10,18 @@
 - `app/page.tsx`: single responsive workspace with React state, persisted to this browser's local storage. Multi-step per-matter undo, matter deletion, backup export/import, local downloads only. Reset clears the saved copy. A storage failure shows a warning.
 - `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`: recovery screens for runtime errors and missing pages. `app/icon.svg` provides the workspace icon. `vercel.json` adds security headers for the static deployment.
 - `app/workbench.tsx`: practice dashboard, evidence inspector (native dialog), financial/signing/residue visualisations.
-- `app/documents.tsx`: document selection, sandboxed previews and format-specific file downloads. Raw JSON is kept in the data export area.
-- `lib/will.ts`: deterministic, limited will drafting template shared by HTML and Word output. Unsettled instructions become placeholders or separate drafting notes.
+- `app/documents.tsx`: document selection (will, report, cover sheet), sandboxed previews, print / save-as-PDF, Word/HTML downloads and CSV exports. Raw JSON is kept in the data export area.
+- `lib/will.ts`: deterministic, limited will drafting template shared by HTML and Word output. Trust gifts, conditions, substitutes and execution notes become drafting notes or explicit placeholders.
 - `lib/will-docx.ts`: generates actual Office Open XML using the MIT-licensed docx dependency, loaded only for Word downloads. No model or server call.
-- `lib/report.ts`: standalone HTML reports for all matter types.
-- `lib/workspace.ts`: derived portfolio counts, typed finding routing, blank templates, monotonic undo and plain-text review brief.
+- `lib/report.ts`: structured report and cover-sheet builder, HTML renderer and new sections for valuation history, distribution plans, LP3 log, execution and trust records, balance history, key dates and activity.
+- `lib/report-docx.ts`: Word output for reports and cover sheets for every module, generated in the browser only.
+- `lib/import.ts`: deterministic CSV/JSON import for assets and ledger entries with header/field validation, row limits, row-specific errors and evidence ID checks. JSON accepts arrays or `{assets}`/`{ledger}` wrappers with integer pence.
+- `lib/clauses.ts`: illustrative, source-linked will drafting prompts. Not precedents or legal wording.
+- `lib/templates.ts`: offline deterministic letters and file notes built from matter fields; no model calls.
+- `lib/workspace.ts`: derived portfolio counts, typed finding routing, blank templates, monotonic undo, evidence checklist, due-date states, workspace search, matter cloning and plain-text review brief.
+- `lib/domain.ts`: adds income/tax ledger categories, accounts and beneficiaries, valuation/balance history, distribution plans, deadlines, grant route/date, LPA form version/appointment method/continuation sheets/LP3 log, will execution fields, trust gifts/terms/TRS/trustee events, review history with before/after changes, guarded reopen and new finding rules. All calculations remain pure and deterministic.
+- `app/page.tsx` (workspace tools): activity tab, key dates, evidence checklist, global search dialog, CSV/JSON import dialogs, duplicate-matter dialog, chaser letters, saved views, approved-revision lock with reopen flow, module editors and evidence-linked assist actions.
+- Release tooling: `npm run test:coverage` uses Node's built-in coverage; `playwright.config.ts` selects Chromium by default and optional Firefox/WebKit projects with `PLAYWRIGHT_PROJECTS`; `.github/dependabot.yml` and `.github/workflows/codeql.yml` add dependency and static-analysis automation (not executed in this environment).
 - Tests: Node test runner, Playwright + axe browser fixtures, static build. Tests verify prototype behavior not statutory compliance.
 
 Data flow: fictional fixture → editable matter records → pure checks → findings (evidence IDs / official sources) → manual review note → revision-scoped simulated approval → draft export. Assistant reads confirmed excerpt(s) and returns proposed text separately. It cannot perform approvals, modify state or submit anything.

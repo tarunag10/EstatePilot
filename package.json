@@ -1,6 +1,6 @@
 {
   "name": "estatepilot",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.ts",
     "test:browser": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "assist": "node --experimental-strip-types scripts/assist.ts"
