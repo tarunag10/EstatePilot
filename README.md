@@ -24,6 +24,23 @@ The document-first workspace uses a neutral split-pane layout, semantic matter r
 
 The Documents workspace previews and downloads reports for every module as HTML and editable Word (.docx), plus a one-page cover sheet, a print / save-as-PDF action and CSV exports for assets, evidence, review history, activity and accounts ledger. Wills also have an illustrative clause-based draft in HTML and Word. JSON data is separately labelled.
 
+## Private client practice pack (v0.8)
+
+v0.8 adds the practice layer that the v0.7 prototype lacked, all of it offline, deterministic and dated:
+
+- **Form plan and form library** — a deterministic plan that maps a matter's recorded facts to likely required official England & Wales forms with reasons and gaps, backed by a dated library of official forms (probate, IHT, LPA, Court of Protection, trusts, wills, estate accounts) with provider pages, channels, preparation key points and verification status.
+- **Authority and rule registers** — dated authority entries (statutes, statutory instruments, court rules, guidance, regulator and professional sources) and a rule register that links each rule to its authority and marks it `deterministic` or `review-only`.
+- **Workflow stage model** — stages, deliverables, evidence kinds, forms, rules and exit gates for all five modules, with stage progress derived from the matter.
+- **LEAN operating record** — Locate, Evidence, Assess, Next steps, derived per matter. Assess is blocked whenever a blocker finding exists and never claims the matter is ready.
+- **EVA evidence artefacts** — Evidence Verification Artefacts bind each claim to a source, excerpt and SHA-256 hash (pure TypeScript, no Node crypto), with tamper detection and JSON/CSV export.
+- **England & Wales deadline engine** — GOV.UK bank holidays and working-day arithmetic plus sourced deadline rules (IHT payment and IHT400 delivery, corrective account, IPFDA claims, TRS registration and updates, probate caveat, standing search, LPA objection). Suggested deadlines are computed from matter dates and require confirmation.
+- **Connector registry and offline CLI** — 16 official services documented as contracts (direction, authentication, env key names only, capabilities, data shared, approval gate). Nothing is integrated and no network call is made; `npm run connectors -- list|show|check|manifest|plan` is available.
+- **Production governance set** — DPIA, ROPA, retention, threat model, security, incident response, AML/CDD, client care, data classification, deployment, accessibility and BCDR documents, each with an explicit implemented / operator-action / out-of-scope status.
+
+The analysis behind this release, including the gap register and the residual risks before any real client data, is in [the January 2027 analysis](docs/ANALYSIS-2027-01.md). Practitioner detail is in [forms and sources](docs/FORMS-AND-SOURCES.md), [form plan](docs/FORM-PLAN.md), [LEAN and EVA](docs/LEAN-EVA.md), [connectors](docs/CONNECTORS.md) and [production controls](docs/production/README.md). Four further fictional matters (EP-009 to EP-012) and a wider evaluation gold set cover pensions from 6 April 2027, charitable gifts, foreign assets, a taxable trust event, mirror wills with minors and intestacy with spouse and issue.
+
+**This repository is public and holds fictional demonstration data only.** Do not commit client names, matter records or real documents. The app still has no authentication, no server-side storage and no live submission; those remain operator actions documented in [deployment](docs/production/DEPLOYMENT.md).
+
 ## Demonstration scope
 
 | Workflow | Demonstrated |
@@ -35,6 +52,8 @@ The Documents workspace previews and downloads reports for every module as HTML 
 | Trusts | People and asset register, trust terms, beneficiary classes, TRS status/reference, review date, trustee events and administrative checkpoints |
 | Workspace tools | Activity log with field changes, key-date tracking, expected-evidence checklist, global search (Ctrl/Cmd+K), saved views, matter duplication, batch chasers, review lock and guarded reopen |
 | Assistance | Offline exact-extract, proposed-action preview, offline letter templates, draft review labels, evidence audit lines, save-to-notes with audit; opt-in OpenAI-compatible CLI adapter for synthetic fixtures only |
+| Practice pack | Form plan from recorded facts, official form library, authority register, rule register, workflow stages and connector contracts, with search and filters |
+| Assurance | LEAN record, EVA artefact set with hash verification and export, suggested statutory deadlines with rule and authority references |
 
 No live form submission, document OCR, client records, authentication, server-side storage, durable audit trail, tax calculation, determination of legal validity or capacity. The approval button records a **fictional** reviewer decision for the current revision only; it is not an identity check or an electronic signature. Browser storage is local to one device and is not encrypted or audit-grade.
 
@@ -48,7 +67,7 @@ npm run test:browser
 # Optional browsers when installed: PLAYWRIGHT_PROJECTS=chromium,firefox,webkit npm run test:browser
 ```
 
-`npm run verify` runs lint, typecheck, unit tests and the static production build. `npm run test:coverage` runs the same Node tests with built-in coverage. The default browser project is Chromium; Firefox and WebKit projects are available through `PLAYWRIGHT_PROJECTS`.
+`npm run verify` runs lint, typecheck, unit tests and the static production build. `npm run test:coverage` runs the same Node tests with built-in coverage. The default browser project is Chromium; Firefox and WebKit projects are available through `PLAYWRIGHT_PROJECTS`. Set `PLAYWRIGHT_PORT` when port 3000 is already in use on the machine. v0.8 adds 112 unit tests across the practice pack modules (196 total). See [test results](docs/TEST-RESULTS.md) for the recorded runs and environment notes.
 
 See [actual test results](docs/TEST-RESULTS.md). CI is configured to run these checks; configuration alone does not indicate a successful remote run.
 
@@ -67,7 +86,13 @@ Set ESTATEPILOT_AI_BASE_URL (e.g. the user's compatible local gateway base URL o
 ## Product and engineering documentation
 
 - [Product requirements, personas, journeys, backlog and metrics](docs/PRD.md)
+- [Deep analysis and gap register, January 2027](docs/ANALYSIS-2027-01.md)
 - [Research and dated legal source register](docs/SOURCES.md)
+- [Official forms and authorities](docs/FORMS-AND-SOURCES.md)
+- [Form plan](docs/FORM-PLAN.md)
+- [LEAN operating record and EVA artefacts](docs/LEAN-EVA.md)
+- [Connector contracts](docs/CONNECTORS.md)
+- [Production control set](docs/production/README.md)
 - [Product research and practitioner discovery](docs/DISCOVERY.md)
 - [Reuse and architecture](docs/ARCHITECTURE.md)
 - [Evaluation dataset](eval/README.md)

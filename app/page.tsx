@@ -37,8 +37,12 @@ import {
   History,
   Copy,
   Upload,
+  ChevronDown,
+  X,
 } from "lucide-react";
 import { Portfolio, Modal, EvidenceInspector, MatterVisual, labels } from "./workbench";
+import { PracticePack } from "./practice-pack";
+import { Assurance } from "./assurance";
 import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, evidenceChecklist, dueState, nextMatterId, cloneMatter, searchWorkspace, hasMissingEvidence, type ReviewFilter } from "../lib/workspace";
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
@@ -85,13 +89,7 @@ const moduleIcons = {
   Accounts: Wallet,
   Trusts: Network,
 };
-const modNames = {
-  Probate: "Probate readiness",
-  LPA: "LPA preflight",
-  Wills: "Wills",
-  Accounts: "Estate accounts",
-  Trusts: "Trusts",
-};
+const modNames = labels;
 const uid = () => crypto.randomUUID();
 const copySeed = () => structuredClone(fixtures);
 function Button({
@@ -161,16 +159,6 @@ function Field({
           data-autofocus={autoFocus ? "" : undefined}
           maxLength={type === "date" ? undefined : limit}
         />
-      )}{" "}
-      {type === "date" && typeof value === "string" && validDate(value) && (
-        <small>
-          {new Intl.DateTimeFormat("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            timeZone: "UTC",
-          }).format(new Date(value + "T00:00:00Z"))}
-        </small>
       )}
     </label>
   );
@@ -289,6 +277,7 @@ function App() {
   const [tab, setTab] = useState("Overview");
   const [query, setQuery] = useState("");
   const [mobile, setMobile] = useState(false);
+  const [mattersOpen, setMattersOpen] = useState(false);
   const [reviewer, setReviewer] = useState("Demo practitioner");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -321,6 +310,7 @@ function App() {
   const [letterPreview, setLetterPreview] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
   const assetFileRef = useRef<HTMLInputElement>(null);
   const ledgerFileRef = useRef<HTMLInputElement>(null);
   const scrollMain = () => requestAnimationFrame(()=>document.getElementById("main")?.scrollIntoView({block:"start",behavior:"instant"}));
@@ -362,7 +352,7 @@ function App() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault(); setGlobalQuery(""); setSearchOpen(true);
       }
-      if (event.key === "Escape") setMobile(false);
+      if (event.key === "Escape") { setMobile(false); setMattersOpen(false); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -380,6 +370,15 @@ function App() {
     window.addEventListener("resize", ensureVisible);
     return () => window.removeEventListener("resize", ensureVisible);
   }, [selected, showPortfolio, filter]);
+  useEffect(() => {
+    // Keep the active tab fully visible in the horizontally scrolling tab strip.
+    const nav = tabsRef.current;
+    const active = nav?.querySelector<HTMLElement>(".tab.active");
+    if (!nav || !active) return;
+    const area = nav.getBoundingClientRect(), item = active.getBoundingClientRect();
+    if (item.left < area.left) nav.scrollLeft -= area.left - item.left + 12;
+    else if (item.right > area.right) nav.scrollLeft += item.right - area.right + 12;
+  }, [tab, selected, showPortfolio, showSources]);
   const m = matters.find((x) => x.id === selected) ?? matters[0];
   const result = sortedFindings(m);
   const blockers = result.filter((x) => x.level === "blocker");
@@ -404,6 +403,7 @@ function App() {
     setMessage("");
     setDraft("");
     setMobile(false);
+    setMattersOpen(false);
     setShowSources(false);
     setShowPortfolio(false);
     setInspected("");
@@ -436,6 +436,8 @@ function App() {
     "People",
     "Evidence",
     moduleTab,
+    "Practice pack",
+    "Assurance",
     "Documents",
     "Assist",
     "Activity",
@@ -456,6 +458,7 @@ function App() {
     setShowPortfolio(false);
     setShowSources(false);
     setMobile(false);
+    setMattersOpen(false);
     setMatterStatus("all");
     setQuery("");
     if (module !== "All" && m.module !== module) {
@@ -762,6 +765,7 @@ function App() {
             </article>
           );
         })}
+        {!m.assets.length && <Empty text="No assets or liabilities recorded yet. Add the first item or import a register." />}
         {draft && <Modal title="Correspondence draft" close={()=>setDraft("")}><div className="letter-preview"><pre>{draft}</pre></div><div className="dialog-actions"><Button onClick={()=>setDraft("")}>Close</Button><Button variant="primary" onClick={()=>download(m.id+"-valuation-request.txt",draft,"text/plain;charset=utf-8")}><Download size={16}/> Download letter (.txt)</Button></div></Modal>}
       </Panel>
       {m.module === "Probate" && <Panel
@@ -829,14 +833,14 @@ function App() {
           <h2>{accepted ? "Review recorded" : blockers.length ? "Review outstanding items" : "Ready for review"}</h2>
           <p>{accepted ? "Approval relates to this revision only." : blockers.length ? blockers.length + " items need attention before review can be completed." : "No outstanding checks. A solicitor still needs to review the file."}</p>
           </div>
-          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>{blockers.length ? "Review outstanding items" : "Open review"} <ArrowRight size={16}/></button>
+          <button className="btn hero-button" onClick={()=>setTab("Review & approval")}>Open review <ArrowRight size={16}/></button>
           <div className="hero-side"><span>Revision</span><strong>{String(m.revision).padStart(2,"0")}</strong></div>
         </section>
         <div className="metrics">
           <Metric label="Workflow" value={m.module === "Probate" ? m.administrationStage : m.module === "LPA" ? m.lpaType : modNames[m.module]} sub={m.module==="Probate"?"Stage":"Matter type"} />
           <Metric
-            label="Open blockers"
-            value={blockers.length}
+            label="Advisory findings"
+            value={result.length - blockers.length}
             sub={result.length + " total findings"}
           />
           <Metric
@@ -880,7 +884,7 @@ function App() {
 
           >
             <div className="actionlist">
-              {result.slice(0, 5).map((f) => (
+              {result.slice(0, 3).map((f) => (
                 <button key={f.id} className="action-item action-button" onClick={()=>openFinding(f)}>
                   <div className={"action-icon " + f.level}>
                     <AlertCircle size={18} />
@@ -1053,6 +1057,7 @@ function App() {
           </Panel>
         </div>
         <MatterVisual matter={m} open={()=>setTab(moduleTab)} />
+        <div className="overview-secondary">
         <Panel
           title="Key dates"
           description="Track limitation dates, notifications and follow-ups. Dates are compared with today in this browser."
@@ -1080,6 +1085,7 @@ function App() {
         >
           {checklist(m.checks, (v) => update({ checks: v }))}
         </Panel>
+        </div>
       </>
     );
   }
@@ -1210,6 +1216,7 @@ function App() {
             </article>
           );
         })}
+        {!m.people.length && <Empty text="No people recorded yet. Add the client and beneficiaries." />}
       </Panel>
     );
   }
@@ -1325,6 +1332,7 @@ function App() {
             </article>
           );
         })}
+        {!m.evidence.length && <Empty text="No evidence records yet. Add the first document or note." />}
       </Panel>
       </>
     );
@@ -1577,6 +1585,7 @@ function App() {
             </article>
           );
         })}
+        {!m.gifts.length && <Empty text="No gifts recorded yet. Add a specific gift or residuary share." />}
       </Panel>
       <Panel title="Clause library" description="Illustrative drafting prompts with a source reference. Add a clause to the instructions, then edit it as needed.">
         {WILL_CLAUSES.map(clause => <article className="record" key={clause.id}>
@@ -1620,7 +1629,6 @@ function App() {
     ].join("\n");
     return (
       <>
-    return (
       <Panel
         title="Estate accounts ledger"
         description="Record money received and paid, then reconcile against the bank statement."
@@ -1740,6 +1748,7 @@ function App() {
             </article>
           );
         })}
+        {!m.ledger.length && <Empty text="No transactions recorded yet. Add a transaction or import a ledger." />}
         <Button
           onClick={() =>
             download(m.id + "-draft-ledger.csv", ledgerCsv(m), "text/csv")
@@ -2095,21 +2104,27 @@ function App() {
           onClick={() => setMobile(false)}
         />
       )}
+      {mattersOpen && !showPortfolio && (
+        <button
+          className="matters-overlay"
+          aria-label="Close matters drawer"
+          onClick={() => setMattersOpen(false)}
+        />
+      )}
       <div className="body">
         <header className="topbar">
-          <button
-            className="icon mobile-menu"
+          <button className="icon mobile-menu"
             aria-label="Open navigation"
             aria-expanded={mobile}
             aria-controls="module-navigation"
-            onClick={() => setMobile(!mobile)}
+            onClick={() => { setMobile(!mobile); setMattersOpen(false); }}
           >
             <PanelLeft size={23} />
           </button>
-          <button className="mobile-matters" onClick={()=>{if(showPortfolio){setShowPortfolio(false);setFilter("All");}requestAnimationFrame(()=>document.querySelector(".matter-list")?.scrollIntoView({block:"start",behavior:"instant"}));}}>Matters</button>
+          <button className="mobile-matters" aria-expanded={mattersOpen} aria-controls="matter-list" onClick={()=>{if(showPortfolio){setShowPortfolio(false);setFilter("All");}setMattersOpen(v=>!v);}}>Matters</button>
           <div className="crumb">
-            <BriefcaseBusiness size={17} /> Private client{" "}
-            <ChevronRight size={15} /> {showPortfolio ? "Practice overview" : modNames[m.module]}
+            <BriefcaseBusiness size={17} /> <span className="crumb-text">Private client{" "}
+            <ChevronRight size={15} /> {showPortfolio ? "Practice overview" : modNames[m.module]}</span>
           </div>
           <div className="top-actions">
             <span className="fiction">
@@ -2127,13 +2142,14 @@ function App() {
           </div>
         </header>
         <div className="content">
-          {!showPortfolio && <section className="matter-list" aria-label="Demonstration matters">
+          {!showPortfolio && <section id="matter-list" className={"matter-list " + (mattersOpen ? "open" : "")} aria-label="Demonstration matters">
             <div className="list-head">
               <div>
                 <h2>Matters</h2>
                 <p>{listed.length} matters</p>
               </div>
               <div className="list-head-actions">
+                <button className="icon matters-close" aria-label="Close matters list" onClick={()=>setMattersOpen(false)}><X size={19}/></button>
                 <button className="icon" aria-label="Search all matter records" title="Search all records (Ctrl/Cmd+K)" onClick={()=>{setGlobalQuery("");setSearchOpen(true);}}><Search size={19}/></button>
                 <button className="icon create-icon" aria-label="New fictional matter" onClick={()=>setCreateOpen(true)}><Plus size={21}/></button>
               </div>
@@ -2201,12 +2217,22 @@ function App() {
                       : "Awaiting approval"}
                 </Status>
                 <div className="action-toolbar">
-                <button className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
-                <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Review brief</button>
-                <button className="btn" onClick={()=>{setCloneTitle(m.title + " (copy)");setCloneOpen(true);}}><Copy size={16}/> Duplicate matter</button>
-                <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
+                {/* autoComplete stops Firefox from restoring an enabled state across reload and hiding the disabled state. */}
+                <button {...{ autoComplete: "off" }} className="btn secondary-action" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit{!!undo[m.id]?.length && <span className="undo-count" aria-hidden="true">{undo[m.id].length}</span>}</button>
+                <button className="btn secondary-action" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Download review brief (.txt)</button>
+                <button className="btn secondary-action" onClick={()=>{setCloneTitle(m.title + " (copy)");setCloneOpen(true);}}><Copy size={16}/> Duplicate matter</button>
+                <button className="btn danger secondary-action" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
+                <details className="more-menu">
+                  <summary className="btn">More <ChevronDown size={16}/></summary>
+                  <div className="more-menu-panel" onClick={(e)=>{(e.currentTarget.parentElement as HTMLDetailsElement | null)?.removeAttribute("open");}}>
+                    <button {...{ autoComplete: "off" }} className="btn" disabled={!(undo[m.id]?.length)} onClick={restoreEdit}><Undo2 size={16}/> Undo edit</button>
+                    <button className="btn" onClick={()=>download(m.id+"-review-brief.txt",reviewBrief(m),"text/plain")}><FileText size={16}/> Download review brief (.txt)</button>
+                    <button className="btn" onClick={()=>{setCloneTitle(m.title + " (copy)");setCloneOpen(true);}}><Copy size={16}/> Duplicate matter</button>
+                    <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
+                  </div>
+                </details>
                 <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
-                  <FileText size={16} /> Open documents
+                  <FileText size={16} /> Open documents tab
                 </Button></div>
               </div>
             </div>
@@ -2242,7 +2268,7 @@ function App() {
               </Panel>
             ) : (
               <>
-                <nav className="tabs" aria-label="Matter sections">
+                <nav className="tabs" aria-label="Matter sections" ref={tabsRef}>
                   {tabs.map((v) => (
                     <button
                       key={v}
@@ -2264,7 +2290,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === "Activity" ? (<History size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
+                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === "Activity" ? (<History size={16}/>) : v === "Practice pack" ? (<BookOpen size={16}/>) : v === "Assurance" ? (<ShieldCheck size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
@@ -2289,6 +2315,10 @@ function App() {
                             ? assist()
                             : tab === "Activity"
                             ? activity()
+                            : tab === "Practice pack"
+                            ? <PracticePack matter={m}/>
+                            : tab === "Assurance"
+                            ? <Assurance matter={m} today={today}/>
                             : m.module === "LPA"
                               ? signatures()
                               : m.module === "Wills"

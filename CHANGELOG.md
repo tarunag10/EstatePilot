@@ -2,6 +2,50 @@
 
 All notable changes to the EstatePilot fictional prototype. No release is production-ready for real client data.
 
+## 0.8.0 — 1 January 2027
+
+Practice pack, assurance layer and production control set. All research dated 1 January 2027 and
+checked against primary GOV.UK, legislation.gov.uk and regulator pages; forms, authorities, rules
+and deadline rules are a dated baseline for practitioner confirmation, not advice.
+
+### Form plan and official form library
+
+- `lib/form-plan.ts`: deterministic plan mapping a matter's recorded facts to likely required forms, with reasons, dependencies, gaps and a review-required note; Markdown and text export.
+- `lib/forms.ts`: 69 official England & Wales forms across probate, IHT, LPA, Court of Protection, trusts, wills and estate accounts, each with provider page, channel, preparation key points, companion forms, status and checked date.
+- New **Form plan** and **Forms** views in the Practice pack tab with search and area filters.
+
+### Authorities, rules and workflows
+
+- `lib/authorities.ts`: 68 dated authorities (statutes, statutory instruments, court rules, guidance, regulator and professional sources).
+- `lib/rules.ts`: 70 rules linked to authorities, classified `deterministic` or `review-only`, with `validateRuleRegister()` self-check.
+- `lib/workflows.ts`: stage model for all five modules with deliverables, evidence kinds, form and rule references, exit gates and derived stage progress.
+
+### Assurance
+
+- `lib/lean.ts`: LEAN (Locate, Evidence, Assess, Next steps) record derived per matter; Assess blocks while blockers exist.
+- `lib/eva.ts`: Evidence Verification Artefacts with canonical payload, pure-TS SHA-256, tamper detection, JSON and injection-safe CSV export.
+- `lib/calendar.ts` and `lib/statutory-dates.ts`: England & Wales bank holidays from the GOV.UK feed, working-day arithmetic and 15 sourced deadline rules with suggested deadlines computed from matter dates.
+- New **Assurance** tab; LEAN record and EVA summary added to the drafted report.
+
+### Connectors
+
+- `lib/connectors.ts`: 16 connector contracts (direction, authentication, env key names only, capabilities, data shared, approval gate). All `not-integrated` or `planned`; no network calls.
+- `scripts/connectors.ts`: offline CLI (`npm run connectors -- list|show|check|manifest|plan`).
+
+### Data and evaluation
+
+- Four new fictional matters: EP-009 (pension in estate after 6 April 2027, charitable gift, foreign asset), EP-010 (taxable trust event, TRS update), EP-011 (mirror wills with minors and trust gift), EP-012 (intestacy with spouse and issue).
+- Eval gold set expanded from 13 to 28 scenarios.
+
+### Production controls and platform
+
+- `docs/production/`: DPIA, ROPA, retention, threat model, security, incident response, AML/CDD, client care, data classification, deployment, accessibility and BCDR.
+- `vercel.json`: adds Content-Security-Policy and Strict-Transport-Security; verified against the exported build with the sandboxed preview iframe and downloads.
+- `playwright.config.ts`: port configurable through `PLAYWRIGHT_PORT`.
+- Narrow-viewport top bar fix and wrapping pack sub-tabs.
+- 112 new unit tests (196 total).
+- `docs/ANALYSIS-2027-01.md`, `docs/FORMS-AND-SOURCES.md`, `docs/FORM-PLAN.md`, `docs/LEAN-EVA.md`, `docs/CONNECTORS.md`, `docs/BUILD-CONTRACT.md`.
+
 ## 0.7.0 — 31 December 2026
 
 ### Workspace tools
@@ -44,7 +88,7 @@ All notable changes to the EstatePilot fictional prototype. No release is produc
 ### Release tooling and docs
 
 - `npm run test:coverage` using Node's built-in test coverage.
-- Optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`.
+- Optional Playwright Firefox and WebKit projects selectable with `PLAYWRIGHT_PROJECTS`; both passed 32/32 locally on the v0.7.0 build alongside Chromium. Fixed Firefox reload restoring an enabled Undo button, WebKit inline summary metric height, and a WebKit hydration timing wait in the browser test.
 - Dependabot configuration for npm and GitHub Actions, and a CodeQL workflow for JavaScript/TypeScript.
 - Updated README, roadmap, architecture, verification results and this changelog.
 

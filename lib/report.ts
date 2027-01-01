@@ -1,5 +1,7 @@
 import { approved, confirmedEvidence, findings, money, reconcile, sources, sumPence, totals, validAmount, type Matter } from "./domain.ts";
 import { evidenceChecklist } from "./workspace.ts";
+import { buildLeanRecord } from "./lean.ts";
+import { buildEvaSet, evaSummary } from "./eva.ts";
 
 export type ReportBlock =
   | { kind: "paragraph"; text: string }
@@ -108,14 +110,21 @@ function moduleSections(m: Matter): ReportSection[] {
   return out;
 }
 
-export function buildReport(m: Matter): ReportDocument {
+export function buildReport(m: Matter, today = new Date().toISOString().slice(0, 10)): ReportDocument {
   const f = findings(m);
+  const lean = buildLeanRecord(m, today);
+  const eva = buildEvaSet(m, today);
+  const evaTotals = evaSummary(eva);
   return {
     title: reportTitle(m),
     reference: m.id + " · " + m.title + " · Revision " + m.revision,
     notice: approvalNotice(m),
     sections: [
       ...moduleSections(m),
+      section("LEAN operating record", p("Draft derived record as at " + today + ". " + lean.note),
+        tbl(["Step", "State", "Summary"], lean.entries.map(e => [e.step, e.state, e.summary]))),
+      section("Evidence verification artefacts", p("Draft set. Verified " + evaTotals.verified + ", unverified " + evaTotals.unverified + ", missing source " + evaTotals.missingSource + ", stale " + evaTotals.stale + " of " + evaTotals.total + ". A hash records the artefact as built; it does not prove the source is genuine."),
+        tbl(["Artefact", "Claim", "Source", "Status", "Hash"], eva.map(a => [a.id, a.claim, a.sourceRef, a.status, a.hash.slice(0, 16) + "…"]))),
       section("Key dates", m.deadlines.length
         ? tbl(["Key date", "Due date", "Status", "Note"], m.deadlines.map(d => [d.title, d.dueDate, d.done ? "Done" : "Open", d.note]))
         : p("No key dates recorded.")),

@@ -31,16 +31,19 @@ const projects = (chosen.length ? chosen : allProjects.filter((project) => proje
       : project,
 );
 
+const port = (process.env.PLAYWRIGHT_PORT ?? "3000").trim();
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "./tests/browser",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
     headless: true,
     locale: "en-GB",
   },
   webServer: {
-    command: "python3 -m http.server 3000 --bind 127.0.0.1 --directory out",
-    url: "http://127.0.0.1:3000",
+    command: `python3 -m http.server ${port} --bind 127.0.0.1 --directory out`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
   },

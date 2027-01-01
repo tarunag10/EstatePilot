@@ -6,13 +6,13 @@ import { portfolio, newPracticeMatter, sortedFindings, undoMatter, findingSectio
 const get=(id:string)=>structuredClone(fixtures.find(m=>m.id===id)!);
 test("portfolio counts derive from domain checks and sort blockers first",()=>{
   const rows=portfolio(fixtures);
-  assert.equal(rows.length,8);
+  assert.equal(rows.length,12);
   const complex=rows.find(x=>x.matter.id==="EP-003")!;
   assert.equal(complex.blockers,findings(complex.matter).filter(f=>f.level==="blocker").length);
   assert.equal(sortedFindings(complex.matter)[0].level,"blocker");
 });
 test("blank practice matter has no previous client records, evidence or approval",()=>{
-  const m=newPracticeMatter(get("EP-007"),"EP-009","Fictional test");
+  const m=newPracticeMatter(get("EP-007"),"EP-013","Fictional test");
   assert.equal(m.lpaType,"LP1H");
   assert.equal(m.people.length,0);
   assert.equal(m.evidence.length,0);
@@ -45,9 +45,9 @@ test("finding navigates to relevant workflow and brief preserves provenance",()=
   assert.match(brief,/Activity history/);
 });
 test("clone, next id, evidence expectations, due dates and workspace search", () => {
-  assert.equal(nextMatterId(fixtures), "EP-009");
-  const copy = cloneMatter(get("EP-001"), "EP-009", "Copy estate");
-  assert.equal(copy.id, "EP-009");
+  assert.equal(nextMatterId(fixtures), "EP-013");
+  const copy = cloneMatter(get("EP-001"), "EP-013", "Copy estate");
+  assert.equal(copy.id, "EP-013");
   assert.equal(copy.revision, 0);
   assert.equal(copy.reviews.length, 0);
   assert.equal(copy.history[0].kind, "created");
@@ -63,7 +63,7 @@ test("clone, next id, evidence expectations, due dates and workspace search", ()
   assert.equal(searchWorkspace(fixtures, "a").length, 0);
 });
 test("new practice matter clears history, key dates and module-specific extras", () => {
-  const m = newPracticeMatter(get("EP-003"), "EP-009", "Blank");
+  const m = newPracticeMatter(get("EP-003"), "EP-013", "Blank");
   assert.equal(m.history[0].kind, "created");
   assert.deepEqual(m.deadlines, []);
   assert.deepEqual(m.distributions, []);

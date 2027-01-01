@@ -15,3 +15,17 @@ Jurisdiction England and Wales. Web research checked 31 December 2026 using prim
 | trust | HMRC | [Register a trust](https://www.gov.uk/guidance/register-a-trust) | Registration applicability is fact-sensitive. Review TRS and update obligations, do not determine exemption. |
 
 Internal gates (missing evidence, duplicate records, explicit simulated approval, pence parsing) are product design requirements, not statutory rules. The page checklist is a manual synthetic section inventory, not exhaustive field checking or an official form replica. Source register requires periodic owner review; no automatic legal updates in demo.
+
+## Registers added in v0.8 (checked 1 January 2027)
+
+The v0.7 table above is the original ten-source research register. v0.8 adds three machine-readable registers and one deadline rule set, each entry dated and status-marked:
+
+| Register | File | Content | Verification |
+| --- | --- | --- | --- |
+| Official forms | `lib/forms.ts` | 69 forms across probate, IHT, LPA, Court of Protection, trusts, wills and estate accounts: code, title, provider, official URL, when used, channel, preparation key points, companion forms, status, checked date | All fetched from GOV.UK / HMRC / OPG / HMCTS publication pages on 1 January 2027 |
+| Authorities | `lib/authorities.ts` | 68 authorities: statutes, statutory instruments, court rules, guidance, regulator and professional sources with citation, issuer, topic and module applicability | 62 verified from the fetched page; 6 marked indexed where legislation.gov.uk or an ICO page did not serve the fetch on the day (noted per entry) |
+| Rules | `lib/rules.ts` | 70 rules, each linked to authority ids and classified deterministic or review-only, with `validateRuleRegister()` | References checked by tests; rule statements are a dated research baseline, not advice |
+| Deadline rules | `lib/statutory-dates.ts` | 15 rules (IHT payment and IHT400 delivery, corrective account, land and shares loss relief, IPFDA claim, TRS registration/update/annual, probate caveat, standing search, LPA objection and registration, probate application) | Each numeric period checked against IHTA 1984, IPFDA 1975, TRS manual, SI 2007/1253, MCA 2005 or GOV.UK guidance; rules with no statutory period return no date |
+| England & Wales calendar | `lib/calendar.ts` | Bank holidays 2026–2029 from `gov.uk/bank-holidays.json` (the feed published no 2030 events on 1 January 2027) | Fetched 1 January 2027 |
+
+Dated 2027 position notes that the prototype still does not compute: from 6 April 2027 most unused pension funds and pension death benefits fall within the estate for Inheritance Tax with personal representatives liable for reporting and payment (GOV.UK, *Inheritance Tax: unused pension funds and death benefits*; Finance Act 2026), death-in-service benefits remain excluded, and the probate application fee is £526 for estates over £5,000 (GOV.UK, *Applying for probate: Fees*, checked 1 January 2027). EP-009 exercises the pension facts as fictional data; no threshold, rate or tax computation is asserted by the product.
