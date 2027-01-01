@@ -41,6 +41,8 @@ import {
   X,
 } from "lucide-react";
 import { Portfolio, Modal, EvidenceInspector, MatterVisual, labels } from "./workbench";
+import { PracticePack } from "./practice-pack";
+import { Assurance } from "./assurance";
 import { sortedFindings, findingSection, newPracticeMatter, undoMatter, reviewBrief, evidenceChecklist, dueState, nextMatterId, cloneMatter, searchWorkspace, hasMissingEvidence, type ReviewFilter } from "../lib/workspace";
 import { fixtures } from "../lib/fixtures";
 import { offlineAssist } from "../lib/assistant";
@@ -434,6 +436,8 @@ function App() {
     "People",
     "Evidence",
     moduleTab,
+    "Practice pack",
+    "Assurance",
     "Documents",
     "Assist",
     "Activity",
@@ -2119,8 +2123,8 @@ function App() {
           </button>
           <button className="mobile-matters" aria-expanded={mattersOpen} aria-controls="matter-list" onClick={()=>{if(showPortfolio){setShowPortfolio(false);setFilter("All");}setMattersOpen(v=>!v);}}>Matters</button>
           <div className="crumb">
-            <BriefcaseBusiness size={17} /> Private client{" "}
-            <ChevronRight size={15} /> {showPortfolio ? "Practice overview" : modNames[m.module]}
+            <BriefcaseBusiness size={17} /> <span className="crumb-text">Private client{" "}
+            <ChevronRight size={15} /> {showPortfolio ? "Practice overview" : modNames[m.module]}</span>
           </div>
           <div className="top-actions">
             <span className="fiction">
@@ -2286,7 +2290,7 @@ function App() {
                         <Files size={16} />
                       ) : v === "Review & approval" ? (
                         <ClipboardCheck size={16} />
-                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === "Activity" ? (<History size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
+                      ) : v === "Documents" ? (<FileText size={16}/>) : v === "Assist" ? (<FileSearch size={16}/>) : v === "Activity" ? (<History size={16}/>) : v === "Practice pack" ? (<BookOpen size={16}/>) : v === "Assurance" ? (<ShieldCheck size={16}/>) : v === moduleTab ? (<FolderOpen size={16}/>) : (
                         <Icon size={16} />
                       )}{" "}
                       {v}
@@ -2311,6 +2315,10 @@ function App() {
                             ? assist()
                             : tab === "Activity"
                             ? activity()
+                            : tab === "Practice pack"
+                            ? <PracticePack matter={m}/>
+                            : tab === "Assurance"
+                            ? <Assurance matter={m} today={today}/>
                             : m.module === "LPA"
                               ? signatures()
                               : m.module === "Wills"

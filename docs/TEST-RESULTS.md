@@ -132,3 +132,23 @@ Browser-specific fixes:
 - **WebKit hydration timing:** WebKit occasionally reset the first notes edit when the browser test typed before React hydration finished. The browser test now waits for the "Saved in this browser" indicator before typing. Five repeated WebKit runs of that test passed 5/5.
 
 Firefox first rendered page text as placeholder boxes because its font lookup did not use the extracted fonts; copying Open Sans into its bundled font directory fixed the test environment. The initial Firefox overflow failures came from those wide placeholder boxes, not from page layout. The final browser screenshots were not manually reviewed again in this pass. These local results do not guarantee desktop Chrome, Firefox or Safari compatibility, full WCAG conformance, or practitioner validation.
+
+## v0.8 practice pack and assurance release — 1 January 2027
+
+Local worktree on Linux, Node v26.15.1, npm 12.2.2, Next 16.5.3, version 0.8.0. Fictional data only; no real client material, provider spend or live model calls.
+
+| Check | Observed local result |
+| --- | --- |
+| `npm run verify` | Passed: ESLint with no errors or warnings, strict TypeScript, 196/196 Node tests, static export build |
+| Node tests | 196 passed (84 existing + 112 new across forms, authorities, rules, workflows, LEAN, EVA, calendar, statutory dates, connectors, form plan, fixtures and eval) |
+| Playwright Chromium | 33/33 passed against the final static build (3.0 minutes), including one new procedure for the Practice pack and Assurance views |
+| Selected axe WCAG 2 A/AA and 2.1 A/AA scans | Zero violations in the new Practice pack and Assurance views (added to the new procedure) |
+| Overflow | All ten matter tabs checked at 320, 360, 390, 414, 768, 1024 and 1280 CSS pixels for the opening matter: no document-level horizontal overflow and no page errors |
+| Content-Security-Policy | The `vercel.json` CSP and HSTS headers were replayed through a local server: the app hydrated, the Documents preview `srcdoc` iframe rendered 8,144 characters, HTML download produced `EP-003-draft-report.html`, zero console or CSP violations |
+| Register integrity | Tests assert every form companion id, authority id, rule authority reference, workflow formId and ruleId resolves; `validateRuleRegister()` returns `[]`; every EVA hash re-verifies; SHA-256 matches the empty-string and `abc` vectors |
+
+Environment notes: port 3000 on this machine is occupied by an unrelated local service, so the browser suite ran with `PLAYWRIGHT_PORT=4319`; `playwright.config.ts` now reads that variable. The first browser attempts appeared to pass only because the old command piped Playwright into `tail`, masking its exit status; the suite was rerun with the exit status captured. Firefox and WebKit were not installed or run in this pass. `npm audit` was not rerun. The remote GitHub Actions workflow was not used to verify this release.
+
+Fixed during verification: the top bar overflowed by 18 CSS pixels at 390 px under Linux font metrics (the repository label is now hidden at ≤480 px and the breadcrumb truncates); the six Practice pack sub-tabs overflowed at ≤414 px (they now wrap); the fixture count and next-matter-id assertions were updated for the four new matters; a lint `prefer-const` in `lib/calendar.ts` and a reserved `module` variable name in a test were corrected.
+
+Not claimed: full WCAG conformance, cross-browser equivalence, legal accuracy, practitioner validation, production fitness for real client data. The forms, authorities, rules and deadline rules are a dated 1 January 2027 research baseline. Six authorities are marked `indexed` rather than `verified` because legislation.gov.uk or an ICO page did not serve the fetch on the day. The GOV.UK bank holiday feed published no 2030 events on the check date and none were invented.

@@ -1,6 +1,6 @@
 {
   "name": "estatepilot",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "test:coverage": "node --experimental-strip-types --test --experimental-test-coverage tests/*.test.ts",
     "test:browser": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
-    "assist": "node --experimental-strip-types scripts/assist.ts"
+    "assist": "node --experimental-strip-types scripts/assist.ts",
+    "connectors": "node --experimental-strip-types scripts/connectors.ts"
   },
   "dependencies": {
     "docx": "^9.23.0",

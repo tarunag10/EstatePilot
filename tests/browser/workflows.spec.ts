@@ -78,7 +78,7 @@ test("mobile navigation and no horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("button", { name: "Wills 1" }).click();
+  await page.getByRole("button", { name: "Wills 2" }).click();
   await expect(
     page.getByRole("heading", { name: "Nora Lake · will instructions" }),
   ).toBeVisible();
@@ -206,15 +206,15 @@ test("fictional matter can be deleted with confirmation and reset restores the s
   await expect(page.getByRole("heading", { name: "Eleanor Vale estate" })).toBeVisible();
   await expect(page.getByText(/Fictional matter deleted/)).toBeVisible();
   await page.getByRole("button", { name: "Practice overview" }).click();
-  await expect(page.getByText("7 of 7 matters")).toBeVisible();
+  await expect(page.getByText("11 of 11 matters")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Eleanor Vale estate" })).toBeVisible();
   await page.getByRole("button", { name: "Practice overview" }).click();
-  await expect(page.getByText("7 of 7 matters")).toBeVisible();
+  await expect(page.getByText("11 of 11 matters")).toBeVisible();
   await page.getByRole("button", { name: "Reset synthetic data" }).click();
   await page.getByRole("button", { name: "Reset all fictional data" }).click();
   await page.getByRole("button", { name: "Practice overview" }).click();
-  await expect(page.getByText("8 of 8 matters")).toBeVisible();
+  await expect(page.getByText("12 of 12 matters")).toBeVisible();
 });
 test("practice backup exports and imports validated fictional matters", async ({page}) => {
   const {readFile} = await import("node:fs/promises");
@@ -226,11 +226,11 @@ test("practice backup exports and imports validated fictional matters", async ({
   expect(backup.suggestedFilename()).toBe("estatepilot-workspace-backup.json");
   const parsed = JSON.parse(await readFile((await backup.path())!, "utf8"));
   expect(parsed.version).toBe(1);
-  expect(parsed.matters).toHaveLength(8);
+  expect(parsed.matters).toHaveLength(12);
   parsed.matters[0].title = "Backup restored estate";
   parsed.selected = parsed.matters[0].id;
   await page.locator('input[type="file"]').setInputFiles({name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(parsed))});
-  await expect(page.getByRole("status").filter({hasText: "Backup restored: 8 fictional matters"})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText: "Backup restored: 12 fictional matters"})).toBeVisible();
   await page.locator(".portfolio-row").filter({hasText: "Backup restored estate"}).getByRole("button", { name: "Open matter" }).click();
   await expect(page.getByRole("heading", { name: "Backup restored estate" })).toBeVisible();
   await page.getByRole("button", { name: "Practice overview" }).click();
@@ -450,7 +450,7 @@ test("documents work at small viewport width with no document overflow",async({p
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
   await page.getByRole("button",{name:"Open navigation"}).click();
-  await page.getByRole("button",{name:"Wills 1"}).click();
+  await page.getByRole("button",{name:"Wills 2"}).click();
   await page.getByRole("button",{name:"Open documents"}).click();
   await expect(page.getByRole("button",{name:"Download HTML (.html)"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -554,7 +554,7 @@ test("v0.7 workspace tools support key dates, imports, chasers, activity, global
   await page.getByLabel("New matter name").fill("Lake copy (fictional)");
   await page.getByRole("button",{name:"Create duplicate"}).click();
   await expect(page.getByRole("heading",{name:"Lake copy (fictional)"})).toBeVisible();
-  await expect(page.getByText(/Fictional matter duplicated as EP-009/)).toBeVisible();
+  await expect(page.getByText(/Fictional matter duplicated as EP-013/)).toBeVisible();
   await page.getByRole("button",{name:/Vale estate · accounts/}).click();
   await page.getByRole("button",{name:"Ledger",exact:true}).click();
   await page.locator('input[type="file"]').setInputFiles({name:"ledger.csv",mimeType:"text/csv",buffer:Buffer.from("Description,Type,Date,Amount GBP,Evidence,Account,Beneficiary\nFictional refund,receipt,2026-12-01,10.00,,,\n")});
@@ -684,4 +684,31 @@ test("v0.7 module panels, assist, activity and search pass selected automated ac
   await page.keyboard.press("Control+k");
   await page.getByLabel("Search all matters and records").fill("Harbour");
   await scan();
+});
+
+test("v0.8 practice pack and assurance views render, verify hashes and pass selected accessibility checks",async({page})=>{
+  await page.goto("/");
+  await expect(page.getByRole("heading",{name:"Mabel Rowan estate"})).toBeVisible();
+  await page.getByRole("button",{name:"Practice pack",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Practice pack"})).toBeVisible();
+  await expect(page.locator(".pack-table tbody tr").first()).toBeVisible();
+  await page.locator(".pack-view .document-switch button",{hasText:/\sForms\s*$/}).click();
+  await expect(page.locator(".pack-card h3").filter({hasText:"PA1P ·"}).first()).toBeVisible();
+  await page.locator(".pack-view .document-switch button",{hasText:"Authorities"}).click();
+  await expect(page.locator(".pack-card").first()).toBeVisible();
+  await page.locator(".pack-view .document-switch button",{hasText:"Workflow"}).click();
+  await expect(page.locator(".pack-stage").first()).toBeVisible();
+  await page.getByRole("button",{name:"Assurance",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Assurance"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"LEAN operating standard"})).toBeVisible();
+  await expect(page.getByText(/Hash check passed/)).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Suggested deadlines"})).toBeVisible();
+  const scan=async()=>{const report=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();expect(report.violations).toEqual([]);};
+  await scan();
+  await page.getByRole("button",{name:"Practice pack",exact:true}).click();
+  await scan();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Practice pack",exact:true}).click();
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
