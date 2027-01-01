@@ -646,3 +646,32 @@ footer { color:var(--muted); font-size:12.5px; line-height:1.55; margin-top:28px
   .pack-table thead th, .pack-table tbody td { overflow-wrap:anywhere; }
 }
 .pack-view .document-switch { flex-wrap:wrap; width:auto; max-width:100%; }
+
+/* Optional offline practice-management hand-off. */
+.leap-trigger { color:var(--accent-dark); border-color:#a7bddc; background:#f2f6fc; }
+.leap-trigger:hover { border-color:var(--accent); background:var(--accent-soft); }
+.leap-intro { display:grid; gap:8px; font-size:14px; color:var(--text-2); }
+.leap-mode { display:inline-flex; align-items:center; gap:7px; width:fit-content; background:var(--soft); border-radius:5px; padding:5px 8px; color:var(--text-2); font-size:12px; font-weight:650; }
+.leap-mode>span { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+.leap-current { display:flex; flex-wrap:wrap; gap:8px; align-items:start; justify-content:space-between; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:12px; min-width:0; }
+.leap-current>div { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.leap-current>p { flex-basis:100%; font-size:13px; color:var(--muted); }
+.leap-files { display:grid; gap:8px; min-width:0; }
+.ep-dialog:has(.leap-intro) .dialog-inner { gap:13px; }
+.leap-steps { min-width:0; border-block:1px solid var(--line); padding:8px 0; }
+.leap-steps summary { cursor:pointer; font-size:13.5px; font-weight:650; color:var(--text-2); padding:5px 0; }
+.leap-steps[open] ol { padding-top:6px; }
+.leap-steps[open] a { margin-top:8px; }
+.leap-files ul,.leap-steps ol { margin:0; display:grid; gap:6px; font-size:13.5px; color:var(--text-2); }
+.leap-files ul { list-style:none; padding:0; }
+.leap-files li { display:flex; gap:8px; align-items:center; overflow-wrap:anywhere; }
+.leap-files li svg { color:var(--muted); }
+.leap-steps ol { padding-left:21px; list-style:decimal; }
+.leap-steps a { display:inline-flex; align-items:center; gap:5px; width:fit-content; font-size:13px; font-weight:600; }
+.leap-check { display:flex; align-items:flex-start; gap:11px; font-size:14px; line-height:1.45; cursor:pointer; }
+.leap-check input { flex-shrink:0; width:20px; height:20px; margin:1px 0 0; accent-color:var(--accent); }
+.leap-check span { min-width:0; }
+.leap-check small { display:block; color:var(--muted); margin-top:3px; font-size:13px; }
+.leap-check.confirming { border-top:1px solid var(--line); padding-top:14px; }
+.leap-disclosure { font-size:12px; text-align:center; color:var(--muted); }
+@media(max-width:680px) { .leap-current { padding:10px; } .leap-steps a { min-height:44px; } }

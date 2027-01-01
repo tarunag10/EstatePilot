@@ -2,6 +2,10 @@
 
 All notable changes to the EstatePilot fictional prototype. No release is production-ready for real client data.
 
+## 0.8.1 — 1 January 2027
+
+- Optional, removable LEAP document hand-off for every module: draft Word pack, optional data registers, manual import instructions and SHA-256 manifest. Requires explicit fictional draft confirmation; no network or live integration.
+
 ## 0.8.0 — 1 January 2027
 
 Practice pack, assurance layer and production control set. All research dated 1 January 2027 and
