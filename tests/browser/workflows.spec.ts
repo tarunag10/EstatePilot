@@ -280,6 +280,7 @@ test("all five module visualisations fit mobile and desktop",async({page})=>{
     await page.setViewportSize(size);
     await page.goto("/");
     for(const [name,heading] of samples){
+      if(size.width<=680) await page.getByRole("button",{name:"Matters",exact:true}).click();
       await page.getByRole("button",{name:new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))}).first().click();
       await expect(page.getByRole("heading",{name:heading})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
