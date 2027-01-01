@@ -1,6 +1,6 @@
 {
   "name": "estatepilot",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,9 @@
     "test:browser": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "assist": "node --experimental-strip-types scripts/assist.ts",
-    "connectors": "node --experimental-strip-types scripts/connectors.ts"
+    "connectors": "node --experimental-strip-types scripts/connectors.ts",
+    "leap:sandbox": "node --experimental-strip-types scripts/leap-sandbox.ts",
+    "leap:probe": "node --experimental-strip-types scripts/leap-probe.ts"
   },
   "dependencies": {
     "docx": "^9.23.0",

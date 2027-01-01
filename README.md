@@ -28,6 +28,8 @@ The Documents workspace previews and downloads reports for every module as HTML 
 
 **Add to LEAP** prepares a local ZIP of the current fictional matter revision, editable Word drafts, import instructions and a checksum manifest. Optional EstatePilot JSON/CSV exports are separate from the manual document import folder. No live connection or upload; the feature can be hidden and removed independently. See [LEAP document hand-off](docs/LEAP-HANDOFF.md).
 
+**Try API sandbox** demonstrates simulated matter creation, actual draft Word document registration/upload, byte-integrity verification, duplicate-safe retries and a request log. No live LEAP traffic or credentials. A loopback HTTP simulator and separately gated UK read-only connection probe are included for developers. The probe has not been authenticated against LEAP; live write access requires approved developer/app access and a separate test account. See [API sandbox and integration requirements](docs/LEAP-API-SANDBOX.md).
+
 ## Private client practice pack (v0.8)
 
 v0.8 adds the practice layer that the v0.7 prototype lacked, all of it offline, deterministic and dated:
