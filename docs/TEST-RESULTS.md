@@ -169,3 +169,23 @@ run detected missing focus restoration; this was corrected and retested. Tests u
 DOCX files, verify exact revision/approval state and SHA-256 checksums, check optional data
 separation, block export without fictional-draft confirmation and assert no claim of upload.
 No actual LEAP account, API access or import into a real LEAP matter was tested.
+
+## v0.9.0 independent LEAP API sandbox — 1 January 2027
+
+| Check | Observed local outcome |
+| --- | --- |
+| ESLint and strict TypeScript | Passed on final code |
+| Node unit/integration tests | 205/205 passed, including five new simulator/probe tests |
+| Next.js static production build | Passed |
+| Full Chromium regression | 37/37 passed against final static build (1.5 minutes) |
+| Desktop sandbox | Verified matter, actual DOCX download and inspection, duplicate-safe replay and no LEAP/simulator-origin browser requests |
+| Mobile sandbox | Simulated 503, recovered by retry, verified receipt, reset, no horizontal overflow, no selected axe WCAG 2/2.1 A/AA violations |
+| Loopback HTTP | Real local HTTP transfers and verification against the independent simulator; rejects cross-origin requests |
+| Real LEAP probe | Injected transport tests only; acknowledgement, fixed UK GET, redirection refusal, no response contents in result |
+
+Initial mobile axe scan found a scrollable log without keyboard focus. The log was
+made keyboard-focusable and the sandbox heading receives focus on entry. Rerun passed
+all 37 browser cases. A desktop screenshot at 1440 × 1000 was reviewed. Local Linux,
+Node 24.24.0, npm 11.21.3, Next 16.5.3; isolated Chromium executable and port 3228.
+No Firefox or WebKit run; no claim of complete WCAG compliance. No network connection
+to a real LEAP API, approved tenant, live document upload or legal validation was tested.

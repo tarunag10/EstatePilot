@@ -2,6 +2,11 @@
 
 All notable changes to the EstatePilot fictional prototype. No release is production-ready for real client data.
 
+## 0.9.0 — 1 January 2027
+
+- Optional independent API sandbox: matter matching, document registration, actual DOCX transfer, hash verification, receipts, duplicate-safe retries and simulated 401/429/503 failures.
+- Local loopback HTTP simulator and gated UK read-only LEAP connection probe; no real tenant tested or live writes implemented.
+
 ## 0.8.1 — 1 January 2027
 
 - Optional, removable LEAP document hand-off for every module: draft Word pack, optional data registers, manual import instructions and SHA-256 manifest. Requires explicit fictional draft confirmation; no network or live integration.
