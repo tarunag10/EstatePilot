@@ -51,6 +51,7 @@ import { LETTER_TEMPLATES, renderLetterTemplate } from "../lib/templates";
 import { WILL_CLAUSES, applyWillClause } from "../lib/clauses";
 import { exportReport } from "../lib/report";
 import { Documents, downloadFile as download } from "./documents";
+import { LeapAdapter, LEAP_EXPORT_ENABLED } from "./leap-adapter";
 import { STORAGE_KEY, parseStoredWorkspace, serializeWorkspace } from "../lib/storage";
 import {
   type Matter,
@@ -2231,6 +2232,7 @@ function App() {
                     <button className="btn danger" disabled={matters.length<=1} title={matters.length<=1?"Keep at least one matter in the demonstration":undefined} onClick={()=>setDeleteOpen(true)}><Trash2 size={16}/> Delete matter</button>
                   </div>
                 </details>
+                {LEAP_EXPORT_ENABLED && <LeapAdapter key={m.id + ":" + m.revision} matter={m}/>}
                 <Button variant="primary" onClick={()=>{setShowSources(false);setTab("Documents");scrollMain();}}>
                   <FileText size={16} /> Open documents tab
                 </Button></div>

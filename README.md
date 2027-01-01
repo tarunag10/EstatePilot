@@ -24,6 +24,10 @@ The document-first workspace uses a neutral split-pane layout, semantic matter r
 
 The Documents workspace previews and downloads reports for every module as HTML and editable Word (.docx), plus a one-page cover sheet, a print / save-as-PDF action and CSV exports for assets, evidence, review history, activity and accounts ledger. Wills also have an illustrative clause-based draft in HTML and Word. JSON data is separately labelled.
 
+## Optional practice-management hand-off
+
+**Add to LEAP** prepares a local ZIP of the current fictional matter revision, editable Word drafts, import instructions and a checksum manifest. Optional EstatePilot JSON/CSV exports are separate from the manual document import folder. No live connection or upload; the feature can be hidden and removed independently. See [LEAP document hand-off](docs/LEAP-HANDOFF.md).
+
 ## Private client practice pack (v0.8)
 
 v0.8 adds the practice layer that the v0.7 prototype lacked, all of it offline, deterministic and dated:

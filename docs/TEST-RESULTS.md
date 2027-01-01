@@ -152,3 +152,20 @@ Environment notes: port 3000 on this machine is occupied by an unrelated local s
 Fixed during verification: the top bar overflowed by 18 CSS pixels at 390 px under Linux font metrics (the repository label is now hidden at ≤480 px and the breadcrumb truncates); the six Practice pack sub-tabs overflowed at ≤414 px (they now wrap); the fixture count and next-matter-id assertions were updated for the four new matters; a lint `prefer-const` in `lib/calendar.ts` and a reserved `module` variable name in a test were corrected.
 
 Not claimed: full WCAG conformance, cross-browser equivalence, legal accuracy, practitioner validation, production fitness for real client data. The forms, authorities, rules and deadline rules are a dated 1 January 2027 research baseline. Six authorities are marked `indexed` rather than `verified` because legislation.gov.uk or an ICO page did not serve the fetch on the day. The GOV.UK bank holiday feed published no 2030 events on the check date and none were invented.
+
+## v0.8.1 optional LEAP hand-off — 1 January 2027
+
+| Check | Observed local outcome |
+| --- | --- |
+| ESLint, TypeScript | Passed on final release code |
+| Node unit/integration tests | 200/200 passed on final release code, including four hand-off tests |
+| Next.js static production build | Passed on final release code |
+| Full Chromium regression | 35/35 passed after the dialog focus-restoration fix; then import instructions were collapsed for a more compact dialog |
+| Focused Chromium on final layout | 2/2 passed after the disclosure change, including import guide expansion, download and inspection of probate and Wills ZIP contents, focus return, mobile overflow and selected axe checks |
+
+The system Chromium wrapper had no installed executable, so the first browser run could not
+launch. The rerun used an isolated npm-distributed Chromium executable. An initial functional
+run detected missing focus restoration; this was corrected and retested. Tests unpack genuine
+DOCX files, verify exact revision/approval state and SHA-256 checksums, check optional data
+separation, block export without fictional-draft confirmation and assert no claim of upload.
+No actual LEAP account, API access or import into a real LEAP matter was tested.
