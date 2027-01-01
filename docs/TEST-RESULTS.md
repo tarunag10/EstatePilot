@@ -189,3 +189,15 @@ all 37 browser cases. A desktop screenshot at 1440 × 1000 was reviewed. Local L
 Node 24.24.0, npm 11.21.3, Next 16.5.3; isolated Chromium executable and port 3228.
 No Firefox or WebKit run; no claim of complete WCAG compliance. No network connection
 to a real LEAP API, approved tenant, live document upload or legal validation was tested.
+
+## v0.9.1 completion indicator patch — 1 January 2027
+
+The v0.9.0 public site was exercised successfully: receipt SBX-001, two verified DOCX
+records, 8 successful simulated requests; replay matched the same record and two
+documents with 6 successful requests and no duplicate upload. Vercel reported READY
+for the merged revision; the scoped error/fatal runtime log query found no entries.
+Replay did expose a presentation defect: the Documents step was not marked completed
+because the successful retry did not upload duplicate bytes. Corrected step logic
+and added screen-reader completion announcements and explicit replay/recovery assertions.
+Lint, typecheck, 205 Node tests, production build and both sandbox browser tests passed
+locally on the patch, including the mobile axe scan.

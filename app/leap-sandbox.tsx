@@ -65,11 +65,11 @@ export function LeapSandbox({matter, back, close}: {matter:Matter; back:()=>void
     </div>
     <ol className="sandbox-flow" aria-label="Transfer steps">
       {[
-        ["Connect","Mock API credentials", trace.length>0 && trace[0].status !== 401],
+        ["Connect","Mock API credentials", trace.some(t=>t.path==="/sandbox/v1/matters" && (t.status<300 || t.status===429))],
         ["Matter","Create or match record",trace.some(t=>t.method==="POST" && t.path==="/sandbox/v1/matters" && t.status<300)],
-        ["Documents","Register and upload Word files",trace.some(t=>t.method==="PUT" && t.status===204)],
+        ["Documents","Register and upload Word files",!!result],
         ["Verify","Check stored files and hashes",!!result]
-      ].map(([title,description,done],i)=><li key={String(title)}><span className={done?"sandbox-step done":"sandbox-step"}>{done?<CheckCircle2 size={19} aria-hidden="true"/>:i+1}</span><span><strong>{title}</strong><small>{description}</small></span></li>)}
+      ].map(([title,description,done],i)=><li key={String(title)}><span className={done?"sandbox-step done":"sandbox-step"} aria-hidden="true">{done?<CheckCircle2 size={19} aria-hidden="true"/>:i+1}</span><span><span className="sr-only">{done?"Completed: ":"Step "+(i+1)+": "}</span><strong>{title}</strong><small>{description}</small></span></li>)}
     </ol>
     <label className="field"><span>API scenario</span><select value={scenario} disabled={busy} onChange={e=>setScenario(e.target.value as SandboxFailure)}>
       <option value="none">Successful transfer</option><option value="unauthorized">Expired access token (401)</option><option value="throttled">Rate limited (429)</option><option value="upload">Interrupted document upload (503)</option>
