@@ -2,6 +2,10 @@
 
 All notable changes to the EstatePilot fictional prototype. No release is production-ready for real client data.
 
+## 0.9.1 — 1 January 2027
+
+- Correct completed transfer steps on duplicate-safe replay and recovery, and announce the step completion to assistive technology.
+
 ## 0.9.0 — 1 January 2027
 
 - Optional independent API sandbox: matter matching, document registration, actual DOCX transfer, hash verification, receipts, duplicate-safe retries and simulated 401/429/503 failures.

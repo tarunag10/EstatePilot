@@ -24,6 +24,7 @@ test("sandbox transfers verified Word files, retries idempotently and exports st
   await dialog.getByRole("button",{name:"Run again (check duplicates)"}).click();
   await expect(dialog.getByRole("heading",{name:"SBX-001 · Transfer verified"})).toBeVisible();
   await expect(dialog.getByText("TRAINING-EP-003 · 2 document record(s)")).toBeVisible();
+  await expect(dialog.getByRole("list",{name:"Transfer steps"}).getByText("Completed:",{exact:true})).toHaveCount(4);
   expect(external).toEqual([]);
 });
 test("mobile sandbox shows simulated failure, recovers and is accessible",async({page})=>{
@@ -38,6 +39,7 @@ test("mobile sandbox shows simulated failure, recovers and is accessible",async(
   await expect(dialog.getByRole("status")).toContainText("503");
   await dialog.getByRole("button",{name:"Retry without failure"}).click();
   await expect(dialog.getByRole("heading",{name:"SBX-001 · Transfer verified"})).toBeVisible();
+  await expect(dialog.getByRole("list",{name:"Transfer steps"}).getByText("Completed:",{exact:true})).toHaveCount(4);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
