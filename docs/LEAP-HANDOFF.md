@@ -31,8 +31,9 @@ guidance on 1 January 2027. LEAP describes importing files into the corresponden
 Its [Enterprise integrations page](https://www.leaplegalsoftware.com/uk/leap-enterprise/integrations-and-extensibility/)
 describes a managed open API. [Marketplace guidance](https://leap.my.site.com/ukleaphelpcentre/s/article/LEAP-App-Marketplace-UK)
 describes public and connector apps. Access, authorisation, product availability, endpoint
-schemas and acceptance of a live integration have not been verified. No API URL, token,
-credential or speculative field mapping has been added. Direct creation of matters,
+schemas and acceptance of a live integration have not been verified. The manual export contains no API URL, token,
+credential or speculative field mapping. An optional independent simulation and gated
+read-only connection probe are documented in [API sandbox](LEAP-API-SANDBOX.md). Direct creation of matters,
 contacts, transactions and documents would require an authorised sandbox, actual API
 documentation and an approved server-side adapter with permission and approval controls.
 The exported package is locally generated, not transmitted. The manual import has not
@@ -43,7 +44,8 @@ been tested against a real LEAP tenant.
 Set `NEXT_PUBLIC_ESTATEPILOT_LEAP_EXPORT=off` at build time and redeploy to hide the
 button. The default is enabled. This public setting has no secrets. To remove the feature,
 delete the `LeapAdapter` import and guarded component in `app/page.tsx`, then remove
-`app/leap-adapter.tsx`, `lib/leap-export.ts`, the hand-off CSS, tests and this document.
+`app/leap-adapter.tsx`, `lib/leap-export.ts`, the hand-off CSS, tests and this document. Remove the independent simulator and probe
+files listed in [API sandbox](LEAP-API-SANDBOX.md) as well.
 The generic Documents exports, connector registry, workflows, matter storage and review
 logic are independent. The optional direct `fflate` dependency can then be removed (docx
 still uses it transitively).
