@@ -119,3 +119,15 @@ test("suggestedDeadlines derives IHT dates from death and IPFDA from grant", () 
   assert.deepEqual(suggestedDeadlines(get("EP-006")), []);
   assert.deepEqual(suggestedDeadlines(get("EP-008")), []);
 });
+
+test("every deadline authority id resolves to the authority register", async () => {
+  const { authorityById } = await import("../lib/authorities.ts");
+  for (const rule of DEADLINE_RULES) {
+    for (const id of rule.authorityIds) {
+      assert.ok(authorityById(id), `${rule.id} cites unknown authority ${id}`);
+    }
+  }
+  for (const suggestion of suggestedDeadlines({ ...fixtures[0] })) {
+    for (const id of suggestion.authorityIds) assert.ok(authorityById(id), `suggestion cites unknown authority ${id}`);
+  }
+});
