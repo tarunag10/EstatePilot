@@ -14,7 +14,7 @@ const isIsoDate = (value: string): boolean => {
 };
 
 test("form library has a sensible number of entries and unique ids", () => {
-  assert.ok(FORMS.length >= 45 && FORMS.length <= 70, "expected 45-70 forms, got " + FORMS.length);
+  assert.ok(FORMS.length >= 45 && FORMS.length <= 200, "expected 45-200 forms, got " + FORMS.length);
   const ids = FORMS.map((form) => form.id);
   assert.equal(new Set(ids).size, ids.length, "form ids must be unique");
   for (const id of ids) assert.ok(id.trim().length > 0 && id === id.trim());

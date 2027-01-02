@@ -89,7 +89,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date of death",
     rule:
       "Tax on the value transferred on death is due six months after the end of the month in which the death occurred. For example, a death in January gives a due date of 31 July. Interest runs on unpaid tax from the day after the due date.",
-    authorityIds: ["ihta84-s226", "govuk-iht-reporting"],
+    authorityIds: ["ihta1984-s226", "govuk-iht-reporting"],
     compute: (triggerDate) => endOfMonthAfter(triggerDate, 6),
   },
   {
@@ -99,7 +99,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date of death",
     rule:
       "The personal representatives' Inheritance Tax account must be delivered before the end of the period of twelve months from the end of the month in which the death occurred. Where that period has expired, the statute allows the later of that date and three months from the date the personal representatives first act as such.",
-    authorityIds: ["ihta84-s216", "govuk-iht-reporting"],
+    authorityIds: ["ihta1984-s216", "govuk-iht-reporting"],
     compute: (triggerDate) => endOfMonthAfter(triggerDate, 12),
     note:
       "compute returns the twelve-month date from the end of the month of death. The later three-month alternative from first acting as personal representatives is not modelled.",
@@ -111,7 +111,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date the personal representatives discover the delivered account is defective in a material respect",
     rule:
       "A person who discovers that a delivered Inheritance Tax account is defective in a material respect must deliver a further (corrective) account within six months of that time.",
-    authorityIds: ["ihta84-s217"],
+    authorityIds: ["ihta1984-s217"],
     compute: addMonthsRule(6),
   },
   {
@@ -120,11 +120,11 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     area: "IHT",
     trigger: "Date of death",
     rule:
-      "GOV.UK guidance states that relief for land or buildings sold at a loss is claimed within 4 years of the person dying, using form IHT38.",
+      "GOV.UK guidance states that sales of land or buildings at a loss must usually be made within 3 years of the date of death (some within 4 years), with a claim for relief made using form IHT38 within 4 years of the person dying.",
     authorityIds: ["govuk-iht-reporting"],
     compute: addMonthsRule(48),
     note:
-      "The 4-year period is stated in GOV.UK guidance; the statutory conditions in IHTA 1984 s 191 should be checked for the specific sale.",
+      "The 4-year claim date shown is computed from the date of death per GOV.UK guidance; the page also states that most qualifying sales must be made within 3 years of death (some within 4). Check the statutory conditions in IHTA 1984 s 191 for the specific sale.",
   },
   {
     id: "iht-shares-loss-relief",
@@ -145,7 +145,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date on which representation with respect to the estate is first taken out (date of grant)",
     rule:
       "An application for an order under section 2 must not be made after the end of the period of six months from the date on which representation with respect to the estate of the deceased is first taken out, except with the permission of the court. Nothing prevents an application before representation is first taken out.",
-    authorityIds: ["ipfda75-s4"],
+    authorityIds: ["ipfda1975-s4"],
     compute: addMonthsRule(6),
   },
   {
@@ -155,7 +155,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date the trust becomes registrable (non-taxable express trust)",
     rule:
       "A registrable non-taxable express trust must be registered on the Trust Registration Service within 90 days of becoming registrable.",
-    authorityIds: ["trsm40010", "govuk-register-a-trust"],
+    authorityIds: ["hmrc-trs-manual", "hmrc-trs-register"],
     compute: addDaysRule(90),
   },
   {
@@ -165,7 +165,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date the trustees become liable to a relevant UK tax",
     rule:
       "A registrable taxable trust created on or after 6 April 2021 must register within 90 days of the trustees becoming liable to tax (or by 1 September 2022, whichever is later).",
-    authorityIds: ["trsm40010"],
+    authorityIds: ["hmrc-trs-manual"],
     compute: addDaysRule(90),
     note:
       "The 1 September 2022 transitional date is historical and is not modelled by compute.",
@@ -177,7 +177,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "A date within the tax year in which the trust has a tax liability",
     rule:
       "A taxable trust must declare its record up to date on an annual basis by 31 January following the end of each tax year in which a tax liability arises.",
-    authorityIds: ["trsm40010"],
+    authorityIds: ["hmrc-trs-manual"],
     compute: januaryAfterTaxYear,
     note:
       "The trigger is any date within the relevant tax year (6 April to 5 April); compute returns the 31 January after that tax year ends.",
@@ -189,7 +189,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date the trustees become aware of a change to trust details or beneficial ownership",
     rule:
       "For a non-taxable trust, the Trust Registration Service record must be updated within 90 days of the date the trustees become aware of changes to the trust details or beneficial ownership.",
-    authorityIds: ["trsm40010"],
+    authorityIds: ["hmrc-trs-manual"],
     compute: addDaysRule(90),
   },
   {
@@ -199,7 +199,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date the caveat is entered",
     rule:
       "A caveat lasts for 6 months and stops all applications for probate on the estate being granted during that time. It can be extended for a further 6 months, and an extension can only be applied for in the last month before the caveat expires.",
-    authorityIds: ["govuk-caveat"],
+    authorityIds: ["govuk-probate-caveat"],
     compute: addMonthsRule(6),
   },
   {
@@ -219,7 +219,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date of the notice of intention to register the LPA given to a person entitled to notice",
     rule:
       "A person entitled to notice who objects to registration on a ground in paragraph 13(1) of Schedule 1 to the Mental Capacity Act 2005 must give notice of objection to the Public Guardian before the end of the period of 5 weeks beginning with the date on which the notice is given. An application to the court on the grounds in paragraph 13(2) must be made within the same 5-week period.",
-    authorityIds: ["si2007-1253-reg14", "mca2005-sch1-para13"],
+    authorityIds: ["lpa-regs-2007", "mca2005-sch1-para13"],
     compute: addDaysRule(35),
     note:
       "5 weeks is computed as 35 calendar days from the notice date. Confirm the inclusive day-count and the actual notice date before relying on the last day.",
@@ -243,7 +243,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     trigger: "Date of death",
     rule:
       "There is no maximum time limit within which a personal representative must obtain a grant of probate in England and Wales. Inheritance Tax payment and account delivery deadlines run independently.",
-    authorityIds: ["govuk-probate-guidance", "moj-probate-time-limits"],
+    authorityIds: ["gov-applying-probate", "moj-probate-time-limits"],
     compute: noStatutoryDeadline,
     note:
       "No statutory deadline: compute returns null. The Ministry of Justice confirmed in a written answer of 3 November 2025 that there is currently no maximum time limit to obtain a grant.",

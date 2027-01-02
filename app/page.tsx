@@ -386,7 +386,16 @@ function App() {
   const accepted = approved(m);
   const t = totals(m);
   const r = reconcile(m);
-  const today = new Date().toISOString().slice(0, 10);
+  // The static export is prerendered at build time, so a date computed during render
+  // would differ from the browser's date after midnight and trigger a hydration mismatch.
+  // `today` is set in the mount effect below so server markup and first client render agree.
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    // The date must come from the browser after mount so the prerendered HTML and
+    // the first client render agree; the static export bakes the build-time date.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(new Date().toISOString().slice(0, 10));
+  }, []);
   const update = (patch: Partial<Matter>) => {
     if (approved(m)) {
       setMessage("This revision is approved and locked. Reopen the matter in Review & approval before editing.");
@@ -1068,7 +1077,7 @@ function App() {
             const change = (patch: Partial<Deadline>) => update({ deadlines: editRow(m.deadlines, d.id, patch) });
             const state = dueState(d.dueDate, today, d.done);
             const statusType = d.done || state.state === "done" ? "ready" : state.state === "overdue" || state.state === "invalid" ? "blocked" : "pending";
-            const label = d.done ? "Done" : state.state === "overdue" ? "Overdue by " + state.days + (state.days === 1 ? " day" : " days") : state.state === "today" ? "Due today" : state.state === "upcoming" ? "Due in " + state.days + (state.days === 1 ? " day" : " days") : "Date not valid";
+            const label = !today ? "Checking date" : d.done ? "Done" : state.state === "overdue" ? "Overdue by " + state.days + (state.days === 1 ? " day" : " days") : state.state === "today" ? "Due today" : state.state === "upcoming" ? "Due in " + state.days + (state.days === 1 ? " day" : " days") : "Date not valid";
             return <article className="key-date" key={d.id}>
               <div className="key-date-head"><Status type={statusType}>{label}</Status><button className="text-link" onClick={() => update({ deadlines: remove(m.deadlines, d.id) })}><Trash2 size={15} /> Remove key date</button></div>
               <div className="fields">

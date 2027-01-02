@@ -24,7 +24,7 @@ const isIsoDate = (value: string): boolean => {
 };
 
 test("authority register has a sensible number of entries and unique ids", () => {
-  assert.ok(AUTHORITIES.length >= 45 && AUTHORITIES.length <= 70, "expected 45-70 authorities, got " + AUTHORITIES.length);
+  assert.ok(AUTHORITIES.length >= 45 && AUTHORITIES.length <= 120, "expected 45-120 authorities, got " + AUTHORITIES.length);
   const ids = AUTHORITIES.map((authority) => authority.id);
   assert.equal(new Set(ids).size, ids.length, "authority ids must be unique");
   for (const id of ids) assert.ok(id.trim().length > 0 && id === id.trim());

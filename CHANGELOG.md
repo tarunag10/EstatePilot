@@ -2,6 +2,16 @@
 
 All notable changes to the EstatePilot fictional prototype. No release is production-ready for real client data.
 
+## Unreleased — 2 January 2027
+
+Official-source review of the form and authority registers against the GOV.UK content API.
+
+- `lib/forms.ts`: 69 → **142** official entries. Adds probate claims (N2, N3, N205D), PA18 pre-lodgement, EX160 help with fees, the OPG ending-power set (LP2, LP13, LPA005–LPA008, EP1PG, EP2PG, EP3PG, EPA101, EP5), 20 IHT claim and trust-charge forms (IHT30, IHT35, IHT38, IHT216, IHT217, IHT401a, IHT423, IHT430, IHT500, IOV2, C4, IHT70, IHT100f/h, IHT122, IHT105, D31–D39), trust returns (SA900, R185, VPE1, SFE1) and 25 further Court of Protection forms and guidance notes.
+- `lib/authorities.ts`: 68 → **84**. Adds IHTA 1984 ss 216/217/226, MCA 2005 Sch 1 para 13, CPR Part 57, EPA Act 1985, OPG/GOV.UK caveat, standing search, LPA registration, LPA fee, probate search, Tell Us Once, court fee help and the MoJ probate time-limits written answer; all 20 previously dangling deadline-rule authority ids now resolve.
+- `lib/statutory-dates.ts`: re-pointed authority ids to the register; IHT38 rule states the 3-year sale requirement alongside the 4-year claim date; IHT35 wording matches the GOV.UK page (sale within 12 months of death).
+- `app/page.tsx`: fix React hydration error #418 by setting the browser date after mount instead of during render (the key-date label shows "Checking date" until mounted). Verified on the exported build with the clock moved forward.
+- Tests: 206 (new test asserts every deadline rule authority id resolves). Bounds for register size widened deliberately.
+
 ## 0.9.1 — 1 January 2027
 
 - Correct completed transfer steps on duplicate-safe replay and recovery, and announce the step completion to assistive technology.

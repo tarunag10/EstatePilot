@@ -13,8 +13,8 @@ store no client data.
 
 | Register | Entries | Checked | Notes |
 | --- | --- | --- | --- |
-| `lib/forms.ts` | 69 forms and reference entries | 2027-01-01 | All 69 landing pages were fetched and read on 2027-01-01 (`status: "verified"`). |
-| `lib/authorities.ts` | 68 authorities | 2027-01-01 | 62 verified from the page; 6 indexed because the page could not be fetched. |
+| `lib/forms.ts` | 142 forms and reference entries | 2027-01-01 to 2027-01-02 | 69 landing pages fetched 2027-01-01; 72 added and one (EX160) re-pointed after a GOV.UK collection review on 2027-01-02 (`status: "verified"`). |
+| `lib/authorities.ts` | 84 authorities | 2027-01-01 to 2027-01-02 | 72 verified from the page; 12 indexed because legislation.gov.uk returned 503 or the page could not be fetched. |
 | `lib/rules.ts` | 70 rules | 2027-01-01 | 47 deterministic, 23 review-only; `validateRuleRegister()` returns `[]`. |
 
 "Verified" means the official GOV.UK, legislation.gov.uk, OPG, SRA, ICO or STEP page was fetched
@@ -187,7 +187,7 @@ import { authoritiesForModule, authorityById, authoritySearch } from "./lib/auth
 import { RULES, ruleById, rulesByAuthority, rulesForModule, validateRuleRegister } from "./lib/rules.ts";
 
 formById("PA1P");                 // one form, or undefined
-formsForModule("Probate");        // 46 forms across Probate, IHT and Estate accounts
+formsForModule("Probate");        // 62 forms across Probate, IHT and Estate accounts
 formSearch("residence nil");      // case-insensitive over id, title, area and usedWhen
 authoritySearch("wills act");     // case-insensitive over id, title, topic, citation and issuer
 rulesByAuthority("wa1837-s15");   // rules citing Wills Act 1837 s 15
