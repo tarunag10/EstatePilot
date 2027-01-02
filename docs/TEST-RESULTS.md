@@ -152,3 +152,52 @@ Environment notes: port 3000 on this machine is occupied by an unrelated local s
 Fixed during verification: the top bar overflowed by 18 CSS pixels at 390 px under Linux font metrics (the repository label is now hidden at ≤480 px and the breadcrumb truncates); the six Practice pack sub-tabs overflowed at ≤414 px (they now wrap); the fixture count and next-matter-id assertions were updated for the four new matters; a lint `prefer-const` in `lib/calendar.ts` and a reserved `module` variable name in a test were corrected.
 
 Not claimed: full WCAG conformance, cross-browser equivalence, legal accuracy, practitioner validation, production fitness for real client data. The forms, authorities, rules and deadline rules are a dated 1 January 2027 research baseline. Six authorities are marked `indexed` rather than `verified` because legislation.gov.uk or an ICO page did not serve the fetch on the day. The GOV.UK bank holiday feed published no 2030 events on the check date and none were invented.
+
+## v0.8.1 optional LEAP hand-off — 1 January 2027
+
+| Check | Observed local outcome |
+| --- | --- |
+| ESLint, TypeScript | Passed on final release code |
+| Node unit/integration tests | 200/200 passed on final release code, including four hand-off tests |
+| Next.js static production build | Passed on final release code |
+| Full Chromium regression | 35/35 passed after the dialog focus-restoration fix; then import instructions were collapsed for a more compact dialog |
+| Focused Chromium on final layout | 2/2 passed after the disclosure change, including import guide expansion, download and inspection of probate and Wills ZIP contents, focus return, mobile overflow and selected axe checks |
+
+The system Chromium wrapper had no installed executable, so the first browser run could not
+launch. The rerun used an isolated npm-distributed Chromium executable. An initial functional
+run detected missing focus restoration; this was corrected and retested. Tests unpack genuine
+DOCX files, verify exact revision/approval state and SHA-256 checksums, check optional data
+separation, block export without fictional-draft confirmation and assert no claim of upload.
+No actual LEAP account, API access or import into a real LEAP matter was tested.
+
+## v0.9.0 independent LEAP API sandbox — 1 January 2027
+
+| Check | Observed local outcome |
+| --- | --- |
+| ESLint and strict TypeScript | Passed on final code |
+| Node unit/integration tests | 205/205 passed, including five new simulator/probe tests |
+| Next.js static production build | Passed |
+| Full Chromium regression | 37/37 passed against final static build (1.5 minutes) |
+| Desktop sandbox | Verified matter, actual DOCX download and inspection, duplicate-safe replay and no LEAP/simulator-origin browser requests |
+| Mobile sandbox | Simulated 503, recovered by retry, verified receipt, reset, no horizontal overflow, no selected axe WCAG 2/2.1 A/AA violations |
+| Loopback HTTP | Real local HTTP transfers and verification against the independent simulator; rejects cross-origin requests |
+| Real LEAP probe | Injected transport tests only; acknowledgement, fixed UK GET, redirection refusal, no response contents in result |
+
+Initial mobile axe scan found a scrollable log without keyboard focus. The log was
+made keyboard-focusable and the sandbox heading receives focus on entry. Rerun passed
+all 37 browser cases. A desktop screenshot at 1440 × 1000 was reviewed. Local Linux,
+Node 24.24.0, npm 11.21.3, Next 16.5.3; isolated Chromium executable and port 3228.
+No Firefox or WebKit run; no claim of complete WCAG compliance. No network connection
+to a real LEAP API, approved tenant, live document upload or legal validation was tested.
+
+## v0.9.1 completion indicator patch — 1 January 2027
+
+The v0.9.0 public site was exercised successfully: receipt SBX-001, two verified DOCX
+records, 8 successful simulated requests; replay matched the same record and two
+documents with 6 successful requests and no duplicate upload. Vercel reported READY
+for the merged revision; the scoped error/fatal runtime log query found no entries.
+Replay did expose a presentation defect: the Documents step was not marked completed
+because the successful retry did not upload duplicate bytes. Corrected step logic
+and added screen-reader completion announcements and explicit replay/recovery assertions.
+Lint, typecheck, 205 Node tests, production build and both sandbox browser tests passed
+locally on the patch, including the mobile axe scan.
