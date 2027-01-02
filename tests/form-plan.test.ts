@@ -284,7 +284,8 @@ test("formPlanToMarkdown keeps a valid table when fields contain quotes, pipes a
     gaps: ['gap with | pipe and "quotes" and\na newline'],
   };
   const md = formPlanToMarkdown(hostile);
-  assert.ok(md.includes(plan.note.replace(/"/g, '\\"')));
+  const escapedNote = plan.note.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  assert.ok(md.includes(escapedNote));
   assert.ok(md.startsWith("# Form plan — "));
   assert.ok(md.includes("EP-\\\"quoted\\\" \\| pipe"), "matterId should be escaped in the heading");
   assert.ok(md.includes("a \\| b \\\"c\\\""), "gap cell should escape pipes and quotes");

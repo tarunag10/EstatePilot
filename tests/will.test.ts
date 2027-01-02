@@ -37,7 +37,7 @@ test("real DOCX is a valid Office Open XML package and contains the same content
     execFileSync("unzip",["-t",file]);
     const xml=execFileSync("unzip",["-p",file,"word/document.xml"],{encoding:"utf8"});
     for(const val of ["Last Will and Testament","Nora Lake","Harbour at Dusk","50%","Witness 1","Witness 2","DO NOT SIGN","Drafting notes"]) assert.ok(xml.includes(val),val);
-    assert.ok(execFileSync("unzip",["-p",file,"[Content_Types].xml".replace("[","\\[").replace("]","\\]")],{encoding:"utf8"}).includes("wordprocessingml.document.main+xml"));
+    assert.ok(execFileSync("unzip",["-p",file,"[Content_Types].xml".replaceAll("[","\\[").replaceAll("]","\\]")],{encoding:"utf8"}).includes("wordprocessingml.document.main+xml"));
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test("trust gifts, conditions and substitutes appear in the draft; execution conflict is flagged",()=>{
